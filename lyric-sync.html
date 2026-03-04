@@ -1,0 +1,3205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lyric Sync">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Lyric Sync</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Courier+Prime&family=IBM+Plex+Mono:wght@300;400;500;700&family=Montserrat:wght@400;700;900&family=Oswald:wght@400;700&family=Permanent+Marker&family=Playfair+Display:wght@400;700;900&family=Raleway:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #000000; --bg2: #111111; --bg3: #1a1a1a;
+    --accent: #e8c547;
+    --text: #ffffff; --text2: #cccccc;
+    --dim: rgba(255,255,255,0.25); --dim2: rgba(255,255,255,0.12);
+    --sep: rgba(255,255,255,0.08);
+    --radius: 10px;
+    --font-display: 'Bebas Neue', system-ui;
+    --font-body: -apple-system, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif;
+  }
+  body { font-family: var(--font-body); background: var(--bg); color: var(--text); height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; -webkit-font-smoothing: antialiased; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+  .header { padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; background: var(--bg); border-bottom: 1px solid var(--sep); z-index: 20; }
+  .logo { font-family: var(--font-body); font-size: 17px; font-weight: 700; letter-spacing: -0.3px; color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .tabs { display: flex; background: var(--bg2); border-radius: 8px; padding: 2px; border: 1px solid var(--sep); }
+  .tab { padding: 6px 14px; font-size: 13px; font-weight: 500; background: transparent; color: rgba(255,255,255,0.35); border: none; border-radius: 6px; cursor: pointer; font-family: var(--font-body); transition: all 0.2s ease; }
+  .tab.active { background: var(--accent); color: #000; font-weight: 600; }
+
+  .transport { padding: 10px 20px; border-bottom: 1px solid var(--sep); display: none; align-items: center; gap: 12px; flex-shrink: 0; background: var(--bg); }
+  .transport.visible { display: flex; }
+  .play-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--accent); color: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px; flex-shrink: 0; transition: transform 0.15s; }
+  .play-btn:active { transform: scale(0.92); }
+  .progress-bar { flex: 1; height: 3px; background: var(--bg3); border-radius: 2px; cursor: pointer; position: relative; user-select: none; -webkit-user-select: none; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; width: 0%; pointer-events: none; position: relative; }
+  .progress-fill::after { content: ''; position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(232,197,71,0.4); transition: transform 0.15s; }
+  .progress-bar:active .progress-fill::after { transform: translateY(-50%) scale(1.3); }
+  .time-label { font-size: 12px; color: rgba(255,255,255,0.3); font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 85px; }
+  .restart-btn { background: transparent; border: none; color: rgba(255,255,255,0.3); cursor: pointer; font-size: 18px; padding: 4px 8px; }
+  .restart-btn:active { opacity: 0.5; }
+  .mode-toggle { display: flex; background: var(--bg2); border-radius: 8px; padding: 2px; border: 1px solid var(--sep); flex-shrink: 0; }
+  .mode-toggle-btn { padding: 5px 12px; font-size: 13px; font-weight: 500; background: transparent; color: rgba(255,255,255,0.35); border: none; border-radius: 6px; cursor: pointer; font-family: var(--font-body); transition: all 0.2s ease; }
+  .mode-toggle-btn.active { background: var(--accent); color: #000; font-weight: 600; }
+
+  .body { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .mode-panel { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+  .mode-panel.active { display: flex; }
+
+  .edit-panel { padding: 20px; gap: 16px; overflow: auto; }
+  .field-label { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.3); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .upload-btn { padding: 14px 18px; background: var(--bg2); border: 1px solid var(--sep); color: rgba(255,255,255,0.35); font-family: var(--font-body); font-size: 15px; cursor: pointer; border-radius: var(--radius); width: 100%; text-align: left; }
+  .upload-btn:active { background: var(--bg3); }
+  .upload-btn.loaded { color: var(--accent); border-color: rgba(232,197,71,0.2); }
+  .progress-track { width: 100%; height: 3px; background: var(--bg3); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+  .progress-track-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.15s ease-out; width: 0%; }
+  .upload-status { font-size: 12px; margin-top: 4px; display: block; color: rgba(255,255,255,0.25); }
+  .lyrics-area { flex: 1; min-height: 200px; background: var(--bg2); border: 1px solid var(--sep); border-radius: var(--radius); padding: 16px; color: var(--text); font-family: var(--font-body); font-size: 15px; line-height: 1.7; resize: none; outline: none; }
+  .lyrics-area:focus { border-color: rgba(232,197,71,0.4); }
+  .lyrics-area::placeholder { color: rgba(255,255,255,0.2); }
+  .auto-sync-option { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--bg2); border: 1px solid var(--sep); border-radius: var(--radius); }
+  .auto-sync-label { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .auto-sync-label input { accent-color: var(--accent); width: 18px; height: 18px; }
+  .auto-sync-text { font-size: 15px; color: var(--text); font-weight: 500; }
+  .auto-sync-desc { font-size: 12px; color: rgba(255,255,255,0.25); padding-left: 28px; line-height: 1.4; }
+  .start-btn { padding: 16px 32px; background: var(--accent); color: #000; border: none; border-radius: var(--radius); font-family: var(--font-body); font-size: 17px; font-weight: 600; cursor: pointer; transition: transform 0.15s; }
+  .start-btn:active { transform: scale(0.98); }
+  .start-btn:disabled { background: var(--bg3); color: rgba(255,255,255,0.15); cursor: not-allowed; border: 1px solid var(--sep); }
+
+  .sync-instructions { padding: 14px 20px; background: var(--bg); border-bottom: 1px solid var(--sep); flex-shrink: 0; font-size: 13px; color: rgba(255,255,255,0.35); }
+  .sync-instructions .key { color: var(--accent); font-weight: 600; background: var(--bg2); padding: 2px 8px; border-radius: 5px; font-size: 12px; border: 1px solid var(--sep); }
+  .sync-list { flex: 1; overflow: auto; padding: 8px 16px; -webkit-overflow-scrolling: touch; }
+  .sync-line { padding: 12px 14px; margin-bottom: 1px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; transition: background 0.2s; }
+  .sync-line.playing { background: rgba(232,197,71,0.08) !important; opacity: 1 !important; }
+  .sync-line.playing .sync-line-text { color: var(--accent) !important; font-weight: 600 !important; }
+  .sync-line.current:not(.playing) { background: rgba(255,255,255,0.03); }
+  .sync-list:has(.playing) .sync-line.current:not(.playing) { background: transparent; }
+  .sync-list:has(.playing) .sync-line.current:not(.playing) .sync-line-text { color: rgba(255,255,255,0.2); font-weight: 400; }
+  .sync-line.done .sync-line-text { color: var(--text2); opacity: 0.4; }
+  .sync-line.needs-resync .sync-line-time { opacity: 0.3; }
+  .sync-line.needs-resync .sync-line-text { color: rgba(255,255,255,0.2); }
+  .sync-line-text { font-size: 15px; color: rgba(255,255,255,0.2); font-weight: 400; }
+  .sync-line.current .sync-line-text { color: var(--text); font-weight: 500; }
+  .sync-line-time { font-size: 13px; color: rgba(255,255,255,0.2); font-variant-numeric: tabular-nums; margin-left: 16px; flex-shrink: 0; }
+  .sync-bottom { padding: 12px 20px; padding-bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 8px; flex-shrink: 0; background: var(--bg); border-top: 1px solid var(--sep); }
+  .tap-btn { flex: 1; padding: 16px; background: var(--accent); color: #000; border: none; border-radius: var(--radius); font-family: var(--font-body); font-size: 17px; font-weight: 600; cursor: pointer; transition: transform 0.1s; }
+  .tap-btn:active { transform: scale(0.97); }
+  .tap-btn:disabled { background: var(--bg3); color: rgba(255,255,255,0.15); cursor: default; border: 1px solid var(--sep); }
+  .gap-btn { padding: 16px; background: var(--bg2); border: 1px solid var(--sep); color: var(--text2); border-radius: var(--radius); font-family: var(--font-body); font-size: 15px; font-weight: 500; cursor: pointer; flex: 1; transition: all 0.15s; }
+  .gap-btn:active { background: var(--bg3); transform: scale(0.97); }
+  .preview-btn { padding: 16px 28px; background: var(--bg2); border: 1px solid var(--sep); color: var(--accent); border-radius: var(--radius); font-family: var(--font-body); font-size: 15px; font-weight: 600; cursor: pointer; display: none; }
+  .preview-btn.visible { display: block; }
+  .preview-btn:active { background: var(--bg3); }
+
+  .tl-edit-bar { position: absolute; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--bg2); border-bottom: 1px solid var(--sep); pointer-events: auto; }
+  .tl-edit-input { background: var(--bg3); border: 1px solid var(--sep); color: var(--text); font-family: var(--font-body); font-size: 13px; padding: 6px 10px; border-radius: 6px; flex: 1; min-width: 0; outline: none; }
+  .tl-edit-input:focus { border-color: var(--accent); }
+  .tl-edit-btn { background: none; border: none; color: rgba(255,255,255,0.4); font-size: 16px; padding: 4px 6px; cursor: pointer; border-radius: 4px; line-height: 1; }
+  .tl-edit-btn:hover { color: var(--text); background: var(--bg3); }
+  .tl-edit-btn.delete { color: #ff453a; }
+  .tl-edit-btn.delete:hover { background: rgba(255,69,58,0.1); }
+
+  .timeline-container { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); position: relative; }
+  .timeline-toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg2); border-bottom: 1px solid var(--sep); flex-shrink: 0; z-index: 5; }
+  .tl-btn { background: var(--bg3); border: 1px solid var(--sep); color: var(--text); font-size: 13px; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: var(--font-body); }
+  .tl-btn:active { background: rgba(255,255,255,0.08); }
+  .tl-zoom-btn { font-size: 17px; padding: 4px 10px; font-weight: 500; }
+  .tl-time { font-size: 13px; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 60px; }
+  .tl-zoom-level { font-size: 12px; color: rgba(255,255,255,0.25); min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+  .tl-snap-label { font-size: 13px; color: rgba(255,255,255,0.35); display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .tl-snap-label input { accent-color: var(--accent); }
+
+  .timeline-scroll { flex: 1; position: relative; overflow: hidden; cursor: crosshair; min-height: 120px; }
+  .timeline-waveform { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.2; pointer-events: none; }
+  .timeline-blocks { position: absolute; top: 54px; left: 0; right: 0; bottom: 0; pointer-events: none; }
+  .tl-block { position: absolute; height: 28px; border-radius: 5px; display: flex; align-items: center; padding: 0 8px; font-size: 11px; font-family: var(--font-body); color: #000; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: all; cursor: grab; user-select: none; box-sizing: border-box; transition: box-shadow 0.1s; }
+  .tl-block:hover { box-shadow: 0 0 0 1px rgba(255,255,255,0.15); }
+  .tl-block.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 3; }
+  .tl-block.is-gap { opacity: 0.15; border: 1px dashed rgba(255,255,255,0.2); font-style: italic; }
+  .tl-handle { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; pointer-events: all; z-index: 2; }
+  .tl-handle.left { left: -2px; border-radius: 3px 0 0 3px; }
+  .tl-handle.right { right: -2px; border-radius: 0 3px 3px 0; }
+  .tl-handle:hover { background: rgba(255,255,255,0.12); }
+  .timeline-playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); left: 0; z-index: 10; pointer-events: none; }
+  .timeline-playhead::after { content: ""; position: absolute; top: 0; left: -5px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--accent); }
+  .timeline-ruler { position: absolute; top: 0; left: 0; right: 0; height: 18px; pointer-events: none; z-index: 4; font-size: 10px; color: rgba(255,255,255,0.2); }
+  .ruler-tick { position: absolute; top: 10px; width: 1px; height: 8px; background: rgba(255,255,255,0.08); }
+  .ruler-label { position: absolute; top: 0; font-size: 10px; color: rgba(255,255,255,0.15); transform: translateX(-50%); }
+
+  .preview-panel { align-items: center; justify-content: center; position: relative; }
+  .adjust-preview { position: relative; flex: 1.2; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--sep); }
+  .preview-screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; background: #0a0a0f; transition: aspect-ratio 0.3s; }
+  .adjust-preview[data-ratio="9:16"] .preview-screen { position: relative; aspect-ratio: 9/16; height: 100%; width: auto; border-radius: 12px; }
+  .preview-controls { position: absolute; top: 12px; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; padding: 0 16px; pointer-events: none; }
+  .preview-controls > * { pointer-events: auto; }
+  .preview-lyrics { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 1; text-align: center; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+  .preview-lyrics-inner { display: flex; flex-direction: column; align-items: center; transition: transform 0.15s ease; padding: 40px; max-width: 800px; width: 100%; }
+  .preview-line { font-family: var(--font-display); letter-spacing: 2px; margin: 8px 0; transition: opacity 0.15s ease; line-height: 1.2; }
+  .aspect-toggle { position: absolute; top: 16px; left: 20px; z-index: 10; display: flex; background: var(--bg2); border-radius: 8px; padding: 2px; border: 1px solid var(--sep); }
+  .aspect-btn { padding: 5px 10px; font-size: 12px; font-weight: 600; background: transparent; color: rgba(255,255,255,0.35); border: none; border-radius: 6px; cursor: pointer; font-family: var(--font-body); transition: all 0.2s ease; font-variant-numeric: tabular-nums; }
+  .aspect-btn.active { background: var(--accent); color: #000; }
+  .settings-toggle { position: absolute; top: 16px; right: 20px; z-index: 10; padding: 8px 16px; background: rgba(255,255,255,0.06); border: 1px solid var(--sep); color: rgba(255,255,255,0.5); font-family: var(--font-body); font-size: 13px; font-weight: 500; border-radius: 20px; cursor: pointer; }
+  .settings-toggle:active { transform: scale(0.95); }
+  .settings-toggle.active { background: rgba(232,197,71,0.1); color: var(--accent); border-color: rgba(232,197,71,0.2); }
+  .settings-panel { position: absolute; top: 54px; right: 20px; z-index: 10; width: 240px; background: rgba(17,17,17,0.95); border: 1px solid var(--sep); border-radius: 14px; padding: 16px; display: none; flex-direction: column; gap: 16px; backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px); max-height: calc(100% - 70px); overflow-y: auto; -webkit-overflow-scrolling: touch; box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
+  .settings-panel.open { display: flex; }
+  .settings-section { display: flex; flex-direction: column; gap: 8px; }
+  .settings-label { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: rgba(255,255,255,0.25); }
+  .settings-select { background: var(--bg3); border: 1px solid var(--sep); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: var(--font-body); font-size: 14px; outline: none; cursor: pointer; -webkit-appearance: none; }
+  .settings-select option { background: var(--bg2); color: var(--text); }
+  .font-import-label { font-size: 13px; color: rgba(255,255,255,0.35); cursor: pointer; padding: 6px 0; font-weight: 500; }
+  .font-import-label:hover { color: var(--accent); }
+  .font-import-name { font-size: 12px; color: var(--accent); padding: 2px 0; font-weight: 500; }
+  .settings-range { width: 100%; accent-color: var(--accent); }
+  .color-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .color-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; transition: transform 0.15s; }
+  .color-swatch:active { transform: scale(0.9); }
+  .color-swatch.active { border-color: var(--text); }
+  .settings-color-picker { width: 100%; height: 32px; border: none; border-radius: 8px; background: transparent; cursor: pointer; padding: 0; }
+  .export-btn { padding: 12px 16px; background: var(--accent); border: none; color: #000; font-family: var(--font-body); font-size: 14px; font-weight: 600; border-radius: var(--radius); cursor: pointer; text-align: center; }
+  .export-btn:active { opacity: 0.85; }
+  .export-bar { display: flex; gap: 8px; padding: 8px 12px; background: var(--bg2); border-bottom: 1px solid var(--sep); flex-shrink: 0; }
+  .export-bar-btn { flex: 1; padding: 8px 12px; background: var(--bg); border: 1px solid var(--sep); color: var(--text); font-family: var(--font-body); font-size: 12px; font-weight: 600; border-radius: 8px; cursor: pointer; text-align: center; }
+  .export-bar-btn:active { opacity: 0.8; }
+  .export-bar-btn.primary { background: var(--accent); color: #000; border-color: var(--accent); }
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<audio id="audio" preload="auto"></audio>
+<input type="file" id="fileInput" accept="audio/*" style="display:none">
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">Lyric Sync</div>
+  <div class="header-right">
+    <div class="tabs">
+      <button class="tab active" data-mode="edit">Edit</button>
+      <button class="tab" data-mode="sync">Sync</button>
+      <button class="tab" data-mode="adjust">Adjust</button>
+    </div>
+    </div>
+  </div>
+</div>
+
+<!-- Transport -->
+<div class="transport" id="transport">
+  <button class="play-btn" id="playBtn">▶</button>
+  <div class="progress-bar" id="progressBar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+  <span class="time-label" id="timeLabel">--:-- / --:--</span>
+  <button class="restart-btn" id="restartBtn" title="Restart">↺</button>
+</div>
+
+<!-- Body -->
+<div class="body">
+
+  <!-- EDIT -->
+  <div class="mode-panel edit-panel active" id="editPanel">
+    <div>
+      <label class="field-label">Audio File</label>
+      <button class="upload-btn" id="uploadBtn">Click to upload audio...</button>
+      <div class="progress-track" id="uploadProgress" style="display:none">
+        <div class="progress-track-fill" id="uploadProgressFill"></div>
+      </div>
+      <span class="upload-status" id="uploadStatus"></span>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column">
+      <label class="field-label">Lyrics (one line per row)</label>
+      <textarea class="lyrics-area" id="lyricsArea" placeholder="Paste your lyrics here...&#10;One line per row."></textarea>
+    </div>
+    <div class="auto-sync-option">
+      <label class="auto-sync-label">
+        <input type="checkbox" id="autoSyncCheckbox">
+        <span class="auto-sync-text">✨ Auto-sync lyrics with AI</span>
+      </label>
+      <span class="auto-sync-desc">Uses Whisper AI to match words to your lyrics. Results may be imprecise — best for getting a rough starting point, then fine-tune in Adjust.</span>
+    </div>
+    <button class="start-btn" id="startBtn" disabled>AUTO-SYNC →</button>
+  </div>
+
+  <!-- SYNC -->
+  <div class="mode-panel" id="syncPanel">
+    <div class="sync-instructions">
+      <span class="key">SPACE</span> next line · <span class="key">ENTER</span> add gap · Click any synced line to re-sync from there
+      <span id="syncDoneMsg" style="display:none;color:var(--accent);margin-left:12px">✓ All lines synced!</span>
+    </div>
+    <div class="sync-list" id="syncList"></div>
+    <div class="sync-bottom">
+      <button class="tap-btn" id="tapBtn">Next Line</button>
+      <button class="gap-btn" id="addGapBtn">Add Gap</button>
+      <button class="gap-btn" id="startOverBtn" style="flex:0;padding:18px 14px;font-size:14px;white-space:nowrap;">↺ START OVER</button>
+      <button class="preview-btn" id="goPreviewBtn">ADJUST →</button>
+    </div>
+  </div>
+
+  <!-- ADJUST (combined preview + timeline) -->
+  <div class="mode-panel" id="adjustPanel">
+    <!-- Preview area - fills top, no phone frame -->
+    <div class="adjust-preview" id="adjustPreview">
+      <div class="preview-screen" id="previewScreen">
+        <div class="preview-lyrics" id="previewLyrics"></div>
+      </div>
+      <div class="preview-controls">
+        <div class="aspect-toggle" id="aspectToggle">
+          <button class="aspect-btn active" data-ratio="16:9">16:9</button>
+          <button class="aspect-btn" data-ratio="9:16">9:16</button>
+        </div>
+        <button class="settings-toggle" id="settingsToggle">⚙ Style</button>
+      </div>
+      <div class="settings-panel" id="settingsPanel">
+        <div class="settings-section">
+          <label class="settings-label">Font</label>
+          <select class="settings-select" id="fontSelect">
+            <option value="'Bebas Neue', cursive">Bebas Neue</option>
+            <option value="'Oswald', sans-serif">Oswald</option>
+            <option value="'Playfair Display', serif">Playfair Display</option>
+            <option value="'Montserrat', sans-serif">Montserrat</option>
+            <option value="'Permanent Marker', cursive">Permanent Marker</option>
+            <option value="'Anton', sans-serif">Anton</option>
+            <option value="'Raleway', sans-serif">Raleway</option>
+            <option value="'IBM Plex Mono', monospace">IBM Plex Mono</option>
+            <option value="'Courier Prime', monospace">Courier Prime</option>
+          </select>
+          <label class="font-import-label" id="fontImportBtn">
+            <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2" style="display:none">
+            + Import font file
+          </label>
+          <div class="font-import-name" id="fontImportName" style="display:none"></div>
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Size</label>
+          <input type="range" class="settings-range" id="sizeSlider" min="1.5" max="5" step="0.25" value="3">
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Active Color</label>
+          <div class="color-options" id="activeColorOptions">
+            <button class="color-swatch" data-color="#e8c547" style="background:#e8c547" title="Gold"></button>
+            <button class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+            <button class="color-swatch" data-color="#ff6b35" style="background:#ff6b35" title="Orange"></button>
+            <button class="color-swatch" data-color="#4ecdc4" style="background:#4ecdc4" title="Teal"></button>
+            <button class="color-swatch" data-color="#b388ff" style="background:#b388ff" title="Violet"></button>
+            <button class="color-swatch" data-color="#ff5e78" style="background:#ff5e78" title="Pink"></button>
+            <button class="color-swatch" data-color="#7bed9f" style="background:#7bed9f" title="Green"></button>
+            <button class="color-swatch" data-color="#70a1ff" style="background:#70a1ff" title="Blue"></button>
+          </div>
+          <input type="color" class="settings-color-picker" id="activeColorPicker" value="#e8c547">
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Inactive Color</label>
+          <div class="color-options" id="inactiveColorOptions">
+            <button class="color-swatch" data-color="#3a3a4a" style="background:#3a3a4a" title="Dim"></button>
+            <button class="color-swatch" data-color="#555555" style="background:#555555" title="Gray"></button>
+            <button class="color-swatch" data-color="#2a2a3a" style="background:#2a2a3a" title="Dark"></button>
+            <button class="color-swatch" data-color="#4a3a2a" style="background:#4a3a2a" title="Warm"></button>
+          </div>
+          <input type="color" class="settings-color-picker" id="inactiveColorPicker" value="#3a3a4a">
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Background</label>
+          <div class="color-options" id="bgColorOptions">
+            <button class="color-swatch" data-color="#0a0a0f" style="background:#0a0a0f;border-color:#333" title="Near Black"></button>
+            <button class="color-swatch" data-color="#000000" style="background:#000000;border-color:#333" title="Black"></button>
+            <button class="color-swatch" data-color="#1a0a0a" style="background:#1a0a0a;border-color:#333" title="Dark Red"></button>
+            <button class="color-swatch" data-color="#0a0f1a" style="background:#0a0f1a;border-color:#333" title="Dark Blue"></button>
+            <button class="color-swatch" data-color="#0f0a1a" style="background:#0f0a1a;border-color:#333" title="Dark Purple"></button>
+            <button class="color-swatch" data-color="#1a1a1a" style="background:#1a1a1a;border-color:#333" title="Charcoal"></button>
+          </div>
+          <input type="color" class="settings-color-picker" id="bgColorPicker" value="#0a0a0f">
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Background Image</label>
+          <button class="export-btn" id="bgImageBtn" style="width:100%;font-size:13px;">+ Upload Image</button>
+          <input type="file" id="bgImageInput" accept="image/*" style="display:none">
+          <div id="bgImageName" style="display:none;font-size:12px;color:var(--accent);padding:2px 0;"></div>
+          <button class="export-btn" id="bgImageClear" style="width:100%;font-size:12px;margin-top:4px;display:none;color:#ff453a;background:rgba(255,69,58,0.1);">Remove Image</button>
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Glow</label>
+          <input type="range" class="settings-range" id="glowSlider" min="0" max="80" step="5" value="40">
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Inactive Style</label>
+          <select class="settings-select" id="inactiveStyleSelect">
+            <option value="dim">Dimmed</option>
+            <option value="hidden" selected>Hidden</option>
+            <option value="visible">Visible</option>
+          </select>
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Animation</label>
+          <select class="settings-select" id="animationSelect">
+            <option value="none">None (instant cut)</option>
+            <option value="smooth" selected>Smooth (slide)</option>
+            <option value="slow">Slow (dramatic)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <!-- Export bar -->
+    <div class="export-bar">
+      <button class="export-bar-btn" id="exportBtn">Export .SRT</button>
+      <button class="export-bar-btn" id="exportFCPXMLBtn">Export .FCPXML</button>
+      <button class="export-bar-btn primary" id="exportASSBtn">Export Video</button>
+    </div>
+    <!-- Timeline -->
+    <div class="timeline-container" id="timelineContainer">
+      <div class="timeline-toolbar">
+        <button class="tl-btn" id="tlPlayPause" title="Play/Pause">▶</button>
+        <span class="tl-time" id="tlTime">0:00.0</span>
+        <div style="flex:1"></div>
+        <div class="mode-toggle" id="displayModeToggle">
+          <button class="mode-toggle-btn active" data-value="line">By Line</button>
+          <button class="mode-toggle-btn" data-value="word">By Word</button>
+        </div>
+        <label class="tl-snap-label"><input type="checkbox" id="tlSnapToggle" checked> Snap</label>
+      </div>
+      <div class="timeline-scroll" id="timelineScroll">
+        <canvas class="timeline-waveform" id="timelineWaveform"></canvas>
+        <div class="timeline-blocks" id="timelineBlocks"></div>
+        <div class="timeline-playhead" id="timelinePlayhead"></div>
+        <div class="timeline-ruler" id="timelineRuler"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Clear stale localStorage from older versions
+try { const s = localStorage.getItem("lyricSync_state"); if (s) { const d = JSON.parse(s); if (!d._v || d._v < 2) localStorage.removeItem("lyricSync_state"); } } catch(e) { localStorage.removeItem("lyricSync_state"); }
+</script>
+<script>
+// State
+let mode = "edit";
+let lines = [];
+let timestamps = [];
+let endTimestamps = [];
+let currentSyncIndex = 0;
+let audioLoaded = false;
+let maxPlayedTime = 0;
+let rawAudioFile = null;
+// Full history of timestamps - never wiped, only overwritten. Used for scrub highlighting.
+let historyTimestamps = [];
+let historyEndTimestamps = [];
+let fontSize = 3;
+let activeLine = -1;
+
+// Elements
+const audio = document.getElementById("audio");
+const fileInput = document.getElementById("fileInput");
+const uploadBtn = document.getElementById("uploadBtn");
+const uploadProgress = document.getElementById("uploadProgress");
+const uploadProgressFill = document.getElementById("uploadProgressFill");
+const uploadStatus = document.getElementById("uploadStatus");
+const lyricsArea = document.getElementById("lyricsArea");
+const startBtn = document.getElementById("startBtn");
+const transport = document.getElementById("transport");
+const playBtn = document.getElementById("playBtn");
+const progressBar = document.getElementById("progressBar");
+const progressFill = document.getElementById("progressFill");
+const timeLabel = document.getElementById("timeLabel");
+const restartBtn = document.getElementById("restartBtn");
+const syncList = document.getElementById("syncList");
+const tapBtn = document.getElementById("tapBtn");
+const goPreviewBtn = document.getElementById("goPreviewBtn");
+const syncDoneMsg = document.getElementById("syncDoneMsg");
+const previewLyrics = document.getElementById("previewLyrics");
+const exportBtn = document.getElementById("exportBtn");
+
+// Helpers
+function formatTime(s) {
+  if (s == null || isNaN(s)) return "--:--";
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  const ms = Math.floor((s % 1) * 100);
+  return m + ":" + String(sec).padStart(2,"0") + "." + String(ms).padStart(2,"0");
+}
+
+function setMode(m) {
+  // Pause audio when leaving sync mode
+  if (mode === "sync" && m !== "sync" && !audio.paused) {
+    audio.pause();
+  }
+  // Redirect "preview" to "adjust" since they're combined
+  if (m === "preview") m = "adjust";
+  mode = m;
+  document.querySelectorAll(".mode-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.mode===m));
+  if (m === "edit") document.getElementById("editPanel").classList.add("active");
+  if (m === "sync") {
+    document.getElementById("syncPanel").classList.add("active");
+    buildSyncList();
+  }
+  if (m === "adjust") {
+    document.getElementById("adjustPanel").classList.add("active");
+    buildPreviewLines();
+    buildAdjustList();
+  }
+}
+
+function updateStartBtn() {
+  startBtn.disabled = !(audioLoaded && lyricsArea.value.trim());
+  const auto = document.getElementById("autoSyncCheckbox");
+  if (auto && auto.checked) {
+    startBtn.textContent = "AUTO-SYNC →";
+  } else {
+    startBtn.textContent = "START SYNCING →";
+  }
+}
+
+// Sync the lines array back to the edit textarea (called after adjust edits/deletes)
+function syncLinesToTextarea() {
+  const textLines = lines.filter(l => l !== "___GAP___");
+  lyricsArea.value = textLines.join("\n");
+}
+
+document.getElementById("autoSyncCheckbox").addEventListener("change", updateStartBtn);
+
+// Audio upload
+uploadBtn.addEventListener("click", () => fileInput.click());
+
+fileInput.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  rawAudioFile = file;
+  uploadBtn.textContent = file.name;
+  uploadProgress.style.display = "block";
+  uploadStatus.textContent = "";
+  uploadStatus.style.color = "var(--dim)";
+
+  const reader = new FileReader();
+  reader.onprogress = (ev) => {
+    if (ev.lengthComputable) {
+      const pct = Math.round((ev.loaded / ev.total) * 100);
+      uploadProgressFill.style.width = pct + "%";
+      uploadStatus.textContent = pct + "% loaded";
+    }
+  };
+  reader.onload = (ev) => {
+    audio.src = ev.target.result;
+    audioLoaded = true;
+    uploadBtn.classList.add("loaded");
+    uploadProgress.style.display = "none";
+    uploadStatus.textContent = "✓ Ready to go";
+    uploadStatus.style.color = "var(--accent)";
+    transport.classList.add("visible");
+    updateStartBtn();
+  };
+  reader.onerror = () => {
+    uploadProgress.style.display = "none";
+    uploadStatus.textContent = "Error loading file";
+    uploadStatus.style.color = "#ff4444";
+  };
+  reader.readAsDataURL(file);
+});
+
+lyricsArea.addEventListener("input", updateStartBtn);
+
+// Transport controls
+playBtn.addEventListener("click", () => {
+  if (!audioLoaded) return;
+  if (audio.paused) {
+    audio.play();
+  } else {
+    audio.pause();
+  }
+});
+
+audio.addEventListener("play", () => { playBtn.textContent = "❚❚"; });
+audio.addEventListener("pause", () => { playBtn.textContent = "▶"; });
+audio.addEventListener("ended", () => { playBtn.textContent = "▶"; });
+
+function seekFromEvent(e) {
+  if (!audio.duration) return;
+  const rect = progressBar.getBoundingClientRect();
+  const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  let seekTime = pct * audio.duration;
+
+  // In sync mode, cap scrubbing to the furthest point played
+  if (mode === "sync") {
+    seekTime = Math.min(seekTime, maxPlayedTime);
+  }
+
+  audio.currentTime = seekTime;
+}
+
+// Drag state
+let isDragging = false;
+let wasPlayingBeforeDrag = false;
+
+function commitSyncSeek() {
+  // Called on drag end — reset timestamps after current position,
+  // but restore any history timestamps that are before current position
+  if (mode !== "sync") return;
+  const seekTime = audio.currentTime;
+
+  for (let i = 0; i < lines.length; i++) {
+    if (historyTimestamps[i] != null && historyTimestamps[i] <= seekTime) {
+      // Restore from history — line started before seek point
+      timestamps[i] = historyTimestamps[i];
+      // Always restore end timestamp if we have one — the line was fully synced before
+      endTimestamps[i] = historyEndTimestamps[i] ?? null;
+    } else {
+      // Line starts after seek point — clear it for re-syncing
+      timestamps[i] = null;
+      endTimestamps[i] = null;
+    }
+  }
+
+  // For the last restored line, if it has no end timestamp,
+  // set it to null so the next tap will close it naturally
+  // (this handles the edge case of scrubbing into the middle of a line)
+
+  // Find the first line that needs syncing
+  currentSyncIndex = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i] === "___GAP___") {
+      if (endTimestamps[i] != null) {
+        currentSyncIndex = i + 1;
+        continue;
+      }
+      // Gap without end — check if it has history, treat as done
+      if (historyEndTimestamps[i] != null) {
+        endTimestamps[i] = historyEndTimestamps[i];
+        currentSyncIndex = i + 1;
+        continue;
+      }
+      currentSyncIndex = i;
+      break;
+    }
+    if (timestamps[i] != null && endTimestamps[i] != null) {
+      currentSyncIndex = i + 1;
+      continue;
+    }
+    if (timestamps[i] != null && endTimestamps[i] == null) {
+      // Line has start but no end — this is the line we're currently "in"
+      // Treat it as done so cursor moves to next line
+      currentSyncIndex = i + 1;
+      continue;
+    }
+    currentSyncIndex = i;
+    break;
+  }
+
+  // Make sure we don't go past the end
+  if (currentSyncIndex > lines.length) currentSyncIndex = lines.length;
+
+  buildSyncList();
+}
+
+progressBar.addEventListener("mousedown", (e) => {
+  isDragging = true;
+  wasPlayingBeforeDrag = !audio.paused;
+  audio.pause();
+  seekFromEvent(e);
+});
+
+window.addEventListener("mousemove", (e) => {
+  if (!isDragging) return;
+  seekFromEvent(e);
+});
+
+window.addEventListener("mouseup", () => {
+  if (!isDragging) return;
+  isDragging = false;
+  commitSyncSeek();
+  if (wasPlayingBeforeDrag) audio.play();
+});
+
+// Touch support
+progressBar.addEventListener("touchstart", (e) => {
+  isDragging = true;
+  wasPlayingBeforeDrag = !audio.paused;
+  audio.pause();
+  seekFromEvent(e.touches[0]);
+}, { passive: true });
+
+window.addEventListener("touchmove", (e) => {
+  if (!isDragging) return;
+  seekFromEvent(e.touches[0]);
+}, { passive: true });
+
+window.addEventListener("touchend", () => {
+  if (!isDragging) return;
+  isDragging = false;
+  commitSyncSeek();
+  if (wasPlayingBeforeDrag) audio.play();
+});
+
+restartBtn.addEventListener("click", () => {
+  audio.currentTime = 0;
+  activeLine = -1;
+
+  // In sync mode, reset everything
+  if (mode === "sync") {
+    maxPlayedTime = 0;
+    // Keep the intro gap start but clear everything else
+    for (let i = 0; i < lines.length; i++) {
+      if (i === 0 && lines[i] === "___GAP___") {
+        timestamps[i] = 0;
+        endTimestamps[i] = null;
+      } else {
+        timestamps[i] = null;
+        endTimestamps[i] = null;
+      }
+    }
+    currentSyncIndex = 0;
+    buildSyncList();
+  }
+
+  audio.play();
+});
+
+// Time update loop
+let lastSyncHighlight = -1;
+let lastTapTime = 0;
+
+function updateSyncPlaybackHighlight() {
+  if (mode !== "sync") return;
+  // Skip highlight briefly after a tap to prevent flash
+  if (performance.now() - lastTapTime < 100) return;
+  const ct = audio.currentTime;
+  const items = syncList.children;
+  if (!items.length) return;
+
+  // Use history timestamps for highlighting — they're never wiped
+  let playingIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (historyTimestamps[i] != null && ct >= historyTimestamps[i]) {
+      playingIdx = i;
+    }
+  }
+
+  // Don't highlight past the current sync position to avoid glitching ahead
+  if (playingIdx >= currentSyncIndex && currentSyncIndex < lines.length) {
+    playingIdx = Math.max(currentSyncIndex - 1, -1);
+  }
+
+  if (playingIdx === lastSyncHighlight) return;
+  lastSyncHighlight = playingIdx;
+
+  // Update classes
+  for (let i = 0; i < items.length; i++) {
+    items[i].classList.remove("playing");
+  }
+  if (playingIdx >= 0 && items[playingIdx]) {
+    items[playingIdx].classList.add("playing");
+    items[playingIdx].scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function updateSyncAutoAdvance() {
+  // While audio is playing forward in sync mode, auto-restore lines
+  // from history that the playhead has passed, so the cursor stays current
+  if (mode !== "sync" || audio.paused || isDragging) return;
+  const ct = audio.currentTime;
+  let changed = false;
+
+  while (currentSyncIndex < lines.length) {
+    const i = currentSyncIndex;
+
+    // If this line has history and the playhead is past its start
+    if (historyTimestamps[i] != null && ct >= historyTimestamps[i]) {
+      // Restore from history
+      timestamps[i] = historyTimestamps[i];
+      endTimestamps[i] = historyEndTimestamps[i] ?? null;
+
+      // For gaps, also need end timestamp to advance
+      if (lines[i] === "___GAP___" && endTimestamps[i] == null) {
+        endTimestamps[i] = historyTimestamps[i];
+        historyEndTimestamps[i] = endTimestamps[i];
+      }
+
+      currentSyncIndex++;
+      changed = true;
+    } else {
+      break;
+    }
+  }
+
+  if (changed) {
+    buildSyncList();
+  }
+}
+
+function updateTime() {
+  if (audio.duration) {
+    // Track the furthest point the audio has naturally played to
+    if (!audio.paused && audio.currentTime > maxPlayedTime) {
+      maxPlayedTime = audio.currentTime;
+    }
+    const pct = (audio.currentTime / audio.duration) * 100;
+    progressFill.style.width = pct + "%";
+    timeLabel.textContent = formatTime(audio.currentTime) + " / " + formatTime(audio.duration);
+  }
+  if (mode === "preview" || mode === "adjust") updatePreviewActive();
+  if (mode === "sync") {
+    updateSyncAutoAdvance();
+    updateSyncPlaybackHighlight();
+  }
+  requestAnimationFrame(updateTime);
+}
+requestAnimationFrame(updateTime);
+
+// Start sync
+startBtn.addEventListener("click", async () => {
+  const rawLines = lyricsArea.value.split("\n");
+  // Strip blank lines — gaps are added manually during sync
+  const parsed = rawLines.map(l => l.trim()).filter(l => l.length > 0);
+  if (!parsed.length) return;
+
+  // Insert a blank intro line so the screen starts empty
+  lines = ["___GAP___", ...parsed];
+  timestamps = new Array(lines.length).fill(null);
+  endTimestamps = new Array(lines.length).fill(null);
+  historyTimestamps = new Array(lines.length).fill(null);
+  historyEndTimestamps = new Array(lines.length).fill(null);
+  timestamps[0] = 0;
+  historyTimestamps[0] = 0;
+
+  const autoSync = document.getElementById("autoSyncCheckbox").checked;
+
+  if (autoSync) {
+    // Auto-sync mode
+    startBtn.disabled = true;
+    startBtn.textContent = "ANALYZING AUDIO...";
+
+    try {
+      const result = await detectOnsets();
+      await autoSyncLyrics(result);
+      startBtn.textContent = "START SYNCING →";
+      startBtn.disabled = false;
+      setMode("adjust");
+    } catch(e) {
+      console.error("Auto-sync failed:", e);
+      alert("Auto-sync failed: " + e.message + ". Falling back to manual sync.");
+      startBtn.textContent = "START SYNCING →";
+      startBtn.disabled = false;
+      currentSyncIndex = 0;
+      setMode("sync");
+      audio.currentTime = 0;
+      audio.play();
+    }
+  } else {
+    // Manual sync mode
+    currentSyncIndex = 0;
+    setMode("sync");
+    audio.currentTime = 0;
+    audio.play();
+  }
+});
+
+// ============= AUTO-SYNC ENGINE =============
+
+async function detectOnsets() {
+  if (!rawAudioFile) throw new Error("No audio file loaded");
+  startBtn.textContent = "PREPARING AUDIO...";
+  startBtn.disabled = true;
+  await new Promise(r => setTimeout(r, 0));
+  const arrayBuffer = await rawAudioFile.arrayBuffer();
+  const tempCtx = new OfflineAudioContext(1, 1, 16000);
+  const decoded = await tempCtx.decodeAudioData(arrayBuffer.slice(0));
+  const offlineCtx = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+  const src = offlineCtx.createBufferSource();
+  src.buffer = decoded; src.connect(offlineCtx.destination); src.start(0);
+  const resampled = await offlineCtx.startRendering();
+  const audioData = resampled.getChannelData(0);
+  console.log("Audio: " + audioData.length + " samples at 16kHz, " + decoded.duration.toFixed(1) + "s");
+  startBtn.textContent = "LOADING AI MODEL (first time ~60s download)...";
+  await new Promise(r => setTimeout(r, 0));
+  if (!window._tfMod) {
+    window._tfMod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1");
+    window._tfMod.env.allowLocalModels = false;
+  }
+  if (!window._whisper) {
+    startBtn.textContent = "DOWNLOADING WHISPER (~150MB, cached after first use)...";
+    await new Promise(r => setTimeout(r, 0));
+    window._whisper = await window._tfMod.pipeline("automatic-speech-recognition", "onnx-community/whisper-base_timestamped");
+    console.log("Whisper model loaded");
+  }
+  startBtn.textContent = "TRANSCRIBING WITH AI (may take 30-90s)...";
+  await new Promise(r => setTimeout(r, 0));
+  console.log("Starting Whisper...");
+  const t0 = performance.now();
+  const result = await window._whisper(audioData, { return_timestamps: "word", chunk_length_s: 30, stride_length_s: 5, language: "en", task: "transcribe" });
+  console.log("Whisper done in " + ((performance.now()-t0)/1000).toFixed(1) + "s, Words: " + (result.chunks ? result.chunks.length : 0));
+  console.log("Text: " + (result.text || "").slice(0, 300));
+  return { words: result.chunks || [], text: result.text, duration: decoded.duration };
+}
+
+
+async function autoSyncLyrics(wr) {
+  var words = wr.words, dur = audio.duration || wr.duration || 180;
+  if (!words.length) { console.warn('No words, fallback'); fallbackEvenSync(dur); return; }
+  startBtn.textContent = 'MATCHING LYRICS TO WORDS...';
+  await new Promise(r => setTimeout(r, 0));
+  var ww = words.map(function(w) {
+    return { t: w.text.trim().toLowerCase().replace(/[^a-z0-9']/g, ''), s: w.timestamp[0] || 0, e: w.timestamp[1] || 0 };
+  }).filter(function(w) { return w.t.length > 0; });
+  console.log('Cleaned words: ' + ww.length);
+  var ll = [];
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i] === '___GAP___') ll.push({ idx: i, w: [], gap: true });
+    else ll.push({ idx: i, w: lines[i].toLowerCase().replace(/[^a-z0-9' ]/g, '').split(/\s+/).filter(function(x) { return x.length > 0; }), gap: false });
+  }
+  timestamps[0] = 0; historyTimestamps[0] = 0;
+  var anchors = [], wi = 0, minAS = 6;
+  for (var li = 0; li < ll.length; li++) {
+    var ln = ll[li];
+    if (ln.gap || ln.w.length === 0) continue;
+    var bestScore = -1, bestPos = -1;
+    var sE = Math.min(wi + 60, ww.length - ln.w.length + 1);
+    for (var pos = wi; pos < sE; pos++) {
+      var score = 0, maxC = Math.min(ln.w.length, ww.length - pos);
+      for (var k = 0; k < maxC; k++) {
+        var lw = ln.w[k], tw = ww[pos + k].t;
+        if (lw === tw) score += 3;
+        else if (tw.includes(lw) || lw.includes(tw)) score += 2;
+        else if (_lev(lw, tw) <= Math.max(1, Math.floor(lw.length / 3))) score += 1;
+      }
+      if (score > bestScore) { bestScore = score; bestPos = pos; }
+    }
+    if (bestScore >= minAS && bestPos >= 0) {
+      var eI = Math.min(bestPos + ln.w.length - 1, ww.length - 1);
+      anchors.push({ li: li, idx: ln.idx, startTime: ww[bestPos].s, endTime: ww[eI].e > ww[bestPos].s ? ww[eI].e : ww[bestPos].s + 2, score: bestScore });
+      wi = eI + 1;
+      console.log('ANCHOR L' + ln.idx + ': ' + lines[ln.idx].slice(0,35) + ' -> ' + ww[bestPos].s.toFixed(2) + 's (sc=' + bestScore.toFixed(1) + ')');
+    }
+  }
+  console.log('Anchors: ' + anchors.length + '/' + ll.filter(function(x){return !x.gap && x.w.length>0;}).length);
+  var vS = anchors.length > 0 ? Math.max(0, anchors[0].startTime - 2) : dur * 0.15;
+  var vE = anchors.length > 0 ? Math.min(dur, anchors[anchors.length-1].endTime + 5) : dur * 0.85;
+  var lastALi = anchors.length > 0 ? anchors[anchors.length-1].li : 0;
+  var after = 0; for (var i = lastALi+1; i < ll.length; i++) if (!ll[i].gap && ll[i].w.length > 0) after++;
+  if (after > 3) vE = dur * 0.88;
+  var firstT = null;
+  var tl = [{ li: -1, idx: -1, startTime: vS, endTime: vS }];
+  for (var a = 0; a < anchors.length; a++) tl.push(anchors[a]);
+  tl.push({ li: ll.length, idx: lines.length, startTime: vE, endTime: vE });
+  for (var t = 0; t < tl.length - 1; t++) {
+    var fA = tl[t], tA = tl[t+1];
+    if (tA.idx >= 0 && tA.idx < lines.length) {
+      timestamps[tA.idx] = tA.startTime; endTimestamps[tA.idx] = tA.endTime;
+      historyTimestamps[tA.idx] = tA.startTime; historyEndTimestamps[tA.idx] = tA.endTime;
+      if (firstT === null) firstT = tA.startTime;
+    }
+    var um = [];
+    for (var i = fA.li+1; i < tA.li; i++) if (!ll[i].gap && ll[i].w.length > 0) um.push(i);
+    if (um.length === 0) continue;
+    var totW = 0; for (var u = 0; u < um.length; u++) totW += ll[um[u]].w.length;
+    var avT = tA.startTime - fA.endTime;
+    if (avT <= 0) avT = um.length * 2;
+    var cT = fA.endTime;
+    for (var u = 0; u < um.length; u++) {
+      var ui = um[u], prop = ll[ui].w.length / totW, ld = avT * prop;
+      timestamps[ll[ui].idx] = cT; endTimestamps[ll[ui].idx] = cT + ld - 0.05;
+      historyTimestamps[ll[ui].idx] = cT; historyEndTimestamps[ll[ui].idx] = cT + ld - 0.05;
+      if (firstT === null) firstT = cT;
+      console.log('INTERP L' + ll[ui].idx + ': ' + lines[ll[ui].idx].slice(0,35) + ' -> ' + cT.toFixed(2) + 's');
+      cT += ld;
+    }
+  }
+  endTimestamps[0] = firstT || 5; historyEndTimestamps[0] = endTimestamps[0];
+  for (var i = 1; i < lines.length; i++) {
+    if (lines[i] === '___GAP___') {
+      var pe = endTimestamps[i-1] || 0, ns = dur;
+      for (var j = i+1; j < lines.length; j++) { if (timestamps[j] != null) { ns = timestamps[j]; break; } }
+      timestamps[i] = pe; endTimestamps[i] = ns; historyTimestamps[i] = pe; historyEndTimestamps[i] = ns;
+    }
+  }
+  for (var i = 0; i < lines.length; i++) {
+    if (timestamps[i] == null && lines[i] !== '___GAP___') {
+      var pt = 0, nt = dur;
+      for (var j = i-1; j >= 0; j--) { if (endTimestamps[j] != null) { pt = endTimestamps[j]; break; } }
+      for (var j = i+1; j < lines.length; j++) { if (timestamps[j] != null) { nt = timestamps[j]; break; } }
+      timestamps[i] = pt; endTimestamps[i] = (pt+nt)/2;
+      historyTimestamps[i] = pt; historyEndTimestamps[i] = endTimestamps[i];
+    }
+  }
+  // === STRICT OVERLAP FIX: Force all lines to be sequential, no overlaps ===
+  // First pass: ensure every line has a timestamp
+  for (var i = 0; i < lines.length; i++) {
+    if (timestamps[i] == null) { timestamps[i] = 0; endTimestamps[i] = 0; historyTimestamps[i] = 0; historyEndTimestamps[i] = 0; }
+  }
+  // Second pass: force strict forward ordering
+  for (var i = 1; i < lines.length; i++) {
+    if (timestamps[i] < endTimestamps[i-1] + 0.01) {
+      timestamps[i] = endTimestamps[i-1] + 0.01;
+      historyTimestamps[i] = timestamps[i];
+    }
+    if (endTimestamps[i] <= timestamps[i]) {
+      endTimestamps[i] = timestamps[i] + 0.5;
+      historyEndTimestamps[i] = endTimestamps[i];
+    }
+  }
+  // Third pass: if lines got pushed past song end, compress backwards
+  if (endTimestamps[lines.length-1] > dur) {
+    var overflow = endTimestamps[lines.length-1] - dur + 0.5;
+    var perLine = overflow / lines.length;
+    for (var i = 0; i < lines.length; i++) {
+      timestamps[i] = Math.max(0, timestamps[i] - perLine * i);
+      endTimestamps[i] = Math.max(timestamps[i] + 0.3, endTimestamps[i] - perLine * i);
+      historyTimestamps[i] = timestamps[i];
+      historyEndTimestamps[i] = endTimestamps[i];
+    }
+  }
+  currentSyncIndex = lines.length;
+  console.log('Whisper sync done! ' + ww.length + ' words -> ' + lines.length + ' lines');
+}
+function _lev(a, b) {
+  if (!a.length) return b.length; if (!b.length) return a.length;
+  var m = []; for (var i = 0; i <= b.length; i++) m[i] = [i];
+  for (var j = 0; j <= a.length; j++) m[0][j] = j;
+  for (var i = 1; i <= b.length; i++) for (var j = 1; j <= a.length; j++)
+    m[i][j] = b[i-1]===a[j-1] ? m[i-1][j-1] : Math.min(m[i-1][j-1]+1, m[i][j-1]+1, m[i-1][j]+1);
+  return m[b.length][a.length];
+}
+function fallbackEvenSync(dur) {
+  var rl = []; for (var i = 0; i < lines.length; i++) if (lines[i] !== '___GAP___') rl.push(i);
+  var vs = dur * 0.1, ve = dur * 0.9;
+  timestamps[0] = 0; endTimestamps[0] = vs; historyTimestamps[0] = 0; historyEndTimestamps[0] = vs;
+  var iv = (ve - vs) / rl.length;
+  for (var ri = 0; ri < rl.length; ri++) {
+    var idx = rl[ri]; timestamps[idx] = vs + ri * iv; endTimestamps[idx] = timestamps[idx] + iv - 0.05;
+    historyTimestamps[idx] = timestamps[idx]; historyEndTimestamps[idx] = endTimestamps[idx];
+  }
+  for (var i = 1; i < lines.length; i++) {
+    if (lines[i] === '___GAP___') {
+      var pe = endTimestamps[i-1] || 0, ns = dur;
+      for (var j = i+1; j < lines.length; j++) { if (timestamps[j] != null) { ns = timestamps[j]; break; } }
+      timestamps[i] = pe; endTimestamps[i] = ns; historyTimestamps[i] = pe; historyEndTimestamps[i] = ns;
+    }
+  }
+  currentSyncIndex = lines.length;
+}
+function buildSyncList() {
+  lastSyncHighlight = -1;
+  syncList.innerHTML = "";
+  lines.forEach((line, i) => {
+    const div = document.createElement("div");
+    const isGap = line === "___GAP___";
+    const isDone = timestamps[i] != null;
+    const isCurrent = i === currentSyncIndex;
+
+    if (isGap) {
+      const gapDone = endTimestamps[i] != null;
+      const gapCurrent = !gapDone && isCurrent;
+      div.className = "sync-line" + (gapDone ? " done" : "") + (gapCurrent ? " current" : "");
+      if (gapDone) { div.style.opacity = "0.4"; div.style.borderLeftColor = "var(--dim)"; }
+      const gapLabel = i === 0 ? "— intro —" : "— gap —";
+      const gapTimeDisplay = gapDone ? formatTime(endTimestamps[i]) : "waiting...";
+      div.innerHTML = `<span class="sync-line-text" style="font-style:italic;font-size:12px;">${gapLabel}</span><span class="sync-line-time">${gapTimeDisplay}</span>`;
+    } else {
+      const hasHistory = historyTimestamps[i] != null;
+      const needsResync = !isDone && hasHistory;
+      div.className = "sync-line" + (isCurrent ? " current" : "") + (isDone ? " done" : "") + (needsResync ? " needs-resync" : "");
+      const timeDisplay = isDone ? formatTime(timestamps[i]) : hasHistory ? formatTime(historyTimestamps[i]) : "--:--";
+      div.innerHTML = `<span class="sync-line-text">${line}</span><span class="sync-line-time">${timeDisplay}</span>`;
+    }
+    syncList.appendChild(div);
+
+    // Click a synced line to re-sync from that point
+    if (isDone) {
+      div.style.cursor = "pointer";
+      div.title = "Click to re-sync from here";
+      div.style.position = "relative";
+      const idx = i;
+      div.addEventListener("click", (e) => {
+        e.stopPropagation();
+        saveUndoState();
+
+        // Get the timestamp before clearing
+        const lineStart = timestamps[idx] != null ? timestamps[idx] : (historyTimestamps[idx] || 0);
+
+        // Clear this line and everything after (including history so auto-advance doesn't restore)
+        for (let j = idx; j < lines.length; j++) {
+          timestamps[j] = null;
+          endTimestamps[j] = null;
+          historyTimestamps[j] = null;
+          historyEndTimestamps[j] = null;
+        }
+
+        // Close previous line if needed
+        if (idx > 0 && timestamps[idx - 1] != null && endTimestamps[idx - 1] == null) {
+          endTimestamps[idx - 1] = lineStart;
+          historyEndTimestamps[idx - 1] = lineStart;
+        }
+
+        // Restore intro gap start if re-syncing from beginning
+        if (idx === 0 && lines[0] === "___GAP___") {
+          timestamps[0] = 0;
+          historyTimestamps[0] = 0;
+        }
+
+        currentSyncIndex = idx;
+        maxPlayedTime = Math.max(0, lineStart - 1);
+        audio.currentTime = maxPlayedTime;
+        audio.play().catch(() => {});
+
+        buildSyncList();
+        autoSave();
+      });
+    }
+  });
+
+  // Update bottom buttons state
+  const lastRealLine = (() => { for (let j = lines.length - 1; j >= 0; j--) { if (lines[j] !== "___GAP___") return j; } return -1; })();
+  const waitingForEnd = currentSyncIndex >= lines.length && lastRealLine >= 0 && endTimestamps[lastRealLine] == null;
+  const allSynced = (currentSyncIndex >= lines.length && !waitingForEnd) || lines.every((l, i) => l === "___GAP___" || (timestamps[i] != null && endTimestamps[i] != null));
+
+  if (waitingForEnd) {
+    syncDoneMsg.style.display = "none";
+    goPreviewBtn.classList.remove("visible");
+    tapBtn.disabled = false;
+    tapBtn.textContent = "End Last Line";
+  } else if (allSynced && lines.some(l => l !== "___GAP___")) {
+    syncDoneMsg.style.display = "inline";
+    goPreviewBtn.classList.add("visible");
+    tapBtn.disabled = true;
+    tapBtn.textContent = "Done ✓";
+  } else {
+    syncDoneMsg.style.display = "none";
+    goPreviewBtn.classList.remove("visible");
+    tapBtn.disabled = false;
+    tapBtn.textContent = "Next Line";
+  }
+
+  // Scroll to current
+  if (currentSyncIndex < lines.length && syncList.children[currentSyncIndex]) {
+    syncList.children[currentSyncIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function advanceSyncToNextReal() {
+  // Skip over gap lines that are fully timestamped (have both start and end)
+  while (currentSyncIndex < lines.length && lines[currentSyncIndex] === "___GAP___" && endTimestamps[currentSyncIndex] != null) {
+    currentSyncIndex++;
+  }
+}
+
+function handleTap() {
+  lastTapTime = performance.now();
+  // Skip fully-done gaps
+  advanceSyncToNextReal();
+
+  // If all lines synced, check if last line needs closing
+  if (currentSyncIndex >= lines.length) {
+    const t = audio.currentTime;
+    let lastRealLine = -1;
+    for (let j = lines.length - 1; j >= 0; j--) {
+      if (lines[j] !== "___GAP___") { lastRealLine = j; break; }
+    }
+    if (lastRealLine >= 0 && endTimestamps[lastRealLine] == null) {
+      endTimestamps[lastRealLine] = t;
+      historyEndTimestamps[lastRealLine] = t;
+      audio.pause();
+      buildSyncList();
+      setMode("adjust");
+    }
+    return;
+  }
+  const t = audio.currentTime;
+
+  // If current line is a gap waiting to be closed
+  if (lines[currentSyncIndex] === "___GAP___") {
+    const isIntro = currentSyncIndex === 0;
+    const gapIdx = currentSyncIndex;
+    if (timestamps[currentSyncIndex] == null) timestamps[currentSyncIndex] = 0;
+    endTimestamps[currentSyncIndex] = t;
+    historyTimestamps[currentSyncIndex] = timestamps[currentSyncIndex];
+    historyEndTimestamps[currentSyncIndex] = endTimestamps[currentSyncIndex];
+    currentSyncIndex++;
+    advanceSyncToNextReal();
+
+    // For intro gap, fall through to also sync the next line in one tap
+    // For regular gaps, stop here — next tap will sync the next line
+    if (!isIntro || currentSyncIndex >= lines.length) {
+      // Use incremental update to avoid flash
+      updateSyncListAfterTap(gapIdx);
+      return;
+    }
+  }
+
+  timestamps[currentSyncIndex] = t;
+  historyTimestamps[currentSyncIndex] = t;
+
+  if (currentSyncIndex > 0) {
+    // Set end timestamp for all previous lines that don't have one yet
+    for (let j = currentSyncIndex - 1; j >= 0; j--) {
+      if (endTimestamps[j] == null) {
+        endTimestamps[j] = t;
+        historyEndTimestamps[j] = t;
+      }
+    }
+  }
+  // Don't auto-assign end timestamp for last line — let user tap again to end it
+
+  const justSynced = currentSyncIndex;
+  currentSyncIndex++;
+
+  // Skip over any following gaps
+  advanceSyncToNextReal();
+
+  // Update the DOM incrementally instead of rebuilding (prevents flash)
+  updateSyncListAfterTap(justSynced);
+
+  // Check if all lines are synced — wait for one more tap to close the last line
+  if (currentSyncIndex >= lines.length) {
+    // Find last real line
+    let lastRealLine = -1;
+    for (let j = lines.length - 1; j >= 0; j--) {
+      if (lines[j] !== "___GAP___") { lastRealLine = j; break; }
+    }
+
+    if (lastRealLine >= 0 && endTimestamps[lastRealLine] == null) {
+      // Last line is open — stay in sync mode, show "tap to end" state
+      tapBtn.disabled = false;
+      tapBtn.textContent = "End Last Line";
+      return;
+    }
+
+    // Last line already has an end timestamp — all done
+    audio.pause();
+    buildSyncList();
+    setMode("adjust");
+    return;
+  }
+}
+
+function updateSyncListAfterTap(justSyncedIdx) {
+  const items = syncList.children;
+  if (!items || !items.length) { buildSyncList(); return; }
+
+  // Update the just-synced line: mark done, remove current, add re-sync click
+  if (items[justSyncedIdx]) {
+    const el = items[justSyncedIdx];
+    el.classList.remove("current", "playing");
+    el.classList.add("done");
+    const timeSpan = el.querySelector(".sync-line-time");
+    if (timeSpan && timestamps[justSyncedIdx] != null) timeSpan.textContent = formatTime(timestamps[justSyncedIdx]);
+
+    // Add re-sync click handler
+    if (!el._hasResyncHandler) {
+      el.style.cursor = "pointer";
+      el.title = "Click to re-sync from here";
+      const idx = justSyncedIdx;
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        saveUndoState();
+        const lineStart = timestamps[idx] != null ? timestamps[idx] : (historyTimestamps[idx] || 0);
+        for (let j = idx; j < lines.length; j++) {
+          timestamps[j] = null;
+          endTimestamps[j] = null;
+          historyTimestamps[j] = null;
+          historyEndTimestamps[j] = null;
+        }
+        if (idx > 0 && timestamps[idx - 1] != null && endTimestamps[idx - 1] == null) {
+          endTimestamps[idx - 1] = lineStart;
+          historyEndTimestamps[idx - 1] = lineStart;
+        }
+        if (idx === 0 && lines[0] === "___GAP___") {
+          timestamps[0] = 0;
+          historyTimestamps[0] = 0;
+        }
+        currentSyncIndex = idx;
+        maxPlayedTime = Math.max(0, lineStart - 1);
+        audio.currentTime = maxPlayedTime;
+        audio.play().catch(() => {});
+        buildSyncList();
+        autoSave();
+      });
+      el._hasResyncHandler = true;
+    }
+  }
+
+  // Update any gaps/lines between justSynced and current that were auto-closed
+  for (let j = 0; j <= Math.min(currentSyncIndex, lines.length - 1); j++) {
+    if (j === currentSyncIndex) continue;
+    if (items[j] && endTimestamps[j] != null && !items[j].classList.contains("done")) {
+      items[j].classList.add("done");
+      items[j].classList.remove("current");
+    }
+  }
+
+  // Remove current from ALL items first, then set the new one
+  for (let j = 0; j < items.length; j++) {
+    if (j !== currentSyncIndex) items[j].classList.remove("current");
+  }
+
+  // Mark the new current line
+  if (currentSyncIndex < lines.length && items[currentSyncIndex]) {
+    items[currentSyncIndex].classList.add("current");
+    items[currentSyncIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // Update button state
+  const lastRealLine = (() => { for (let j = lines.length - 1; j >= 0; j--) { if (lines[j] !== "___GAP___") return j; } return -1; })();
+  const waitingForEnd = currentSyncIndex >= lines.length && lastRealLine >= 0 && endTimestamps[lastRealLine] == null;
+  
+  if (waitingForEnd) {
+    syncDoneMsg.style.display = "none";
+    tapBtn.disabled = false;
+    tapBtn.textContent = "End Last Line";
+  } else {
+    tapBtn.disabled = false;
+    tapBtn.textContent = "Next Line";
+  }
+}
+
+tapBtn.addEventListener("click", handleTap);
+
+const addGapBtn = document.getElementById("addGapBtn");
+addGapBtn.addEventListener("click", () => {
+  if (currentSyncIndex >= lines.length) return;
+  const t = audio.currentTime;
+
+  // Insert a gap at the current sync position
+  lines.splice(currentSyncIndex, 0, "___GAP___");
+  timestamps.splice(currentSyncIndex, 0, t);
+  endTimestamps.splice(currentSyncIndex, 0, t);
+  historyTimestamps.splice(currentSyncIndex, 0, t);
+  historyEndTimestamps.splice(currentSyncIndex, 0, t);
+
+  // Close end timestamp on previous line if needed
+  if (currentSyncIndex > 0 && endTimestamps[currentSyncIndex - 1] == null) {
+    endTimestamps[currentSyncIndex - 1] = t;
+    historyEndTimestamps[currentSyncIndex - 1] = t;
+  }
+
+  currentSyncIndex++;
+  buildSyncList();
+});
+
+// Start Over
+document.getElementById("startOverBtn").addEventListener("click", () => {
+  if (!confirm("Start over? This will clear all your synced timestamps.")) return;
+  audio.pause();
+  audio.currentTime = 0;
+  maxPlayedTime = 0;
+  currentSyncIndex = 0;
+  timestamps.fill(null);
+  endTimestamps.fill(null);
+  historyTimestamps.fill(null);
+  historyEndTimestamps.fill(null);
+  // Re-insert intro gap
+  if (lines[0] === "___GAP___") {
+    timestamps[0] = 0;
+    historyTimestamps[0] = 0;
+  }
+  buildSyncList();
+});
+
+window.addEventListener("keydown", (e) => {
+  // Don't capture when typing in input fields
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+
+  // Undo/Redo (any mode)
+  if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ" && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && (e.code === "KeyY" || (e.code === "KeyZ" && e.shiftKey))) {
+    e.preventDefault();
+    redo();
+    return;
+  }
+
+  // Sync mode shortcuts
+  if (mode === "sync") {
+    if (e.code === "Space") {
+      e.preventDefault();
+      handleTap();
+    }
+    if (e.code === "Enter") {
+      e.preventDefault();
+      addGapBtn.click();
+    }
+    return;
+  }
+
+  // Adjust mode shortcuts
+  if (mode === "adjust") {
+    if (e.code === "Space") {
+      e.preventDefault();
+      document.getElementById("tlPlayPause").click();
+    }
+    if (e.code === "Delete" || e.code === "Backspace") {
+      if (tlSelectedLine >= 0 && tlSelectedLine < lines.length) {
+        e.preventDefault();
+        saveUndoState();
+        lines.splice(tlSelectedLine, 1);
+        timestamps.splice(tlSelectedLine, 1);
+        endTimestamps.splice(tlSelectedLine, 1);
+        historyTimestamps.splice(tlSelectedLine, 1);
+        historyEndTimestamps.splice(tlSelectedLine, 1);
+        tlSelectedLine = -1;
+        syncLinesToTextarea(); buildPreviewLines(); renderTimeline(); autoSave();
+      }
+    }
+    // Arrow keys to nudge selected clip timing
+    if (tlSelectedLine >= 0 && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
+      e.preventDefault();
+      const nudge = e.shiftKey ? 0.2 : 0.05; // shift = bigger nudge
+      const dir = e.code === "ArrowLeft" ? -1 : 1;
+      const dt = nudge * dir;
+      saveUndoState();
+      if (timestamps[tlSelectedLine] != null) {
+        timestamps[tlSelectedLine] = Math.max(0, timestamps[tlSelectedLine] + dt);
+        historyTimestamps[tlSelectedLine] = timestamps[tlSelectedLine];
+      }
+      if (endTimestamps[tlSelectedLine] != null) {
+        endTimestamps[tlSelectedLine] = Math.max(0, endTimestamps[tlSelectedLine] + dt);
+        historyEndTimestamps[tlSelectedLine] = endTimestamps[tlSelectedLine];
+      }
+      renderTimeline(); autoSave();
+    }
+    // Escape to deselect
+    if (e.code === "Escape") {
+      tlSelectedLine = -1;
+      renderTimeline();
+    }
+  }
+});
+
+goPreviewBtn.addEventListener("click", () => {
+  setMode("adjust");
+});
+
+// Adjust panel
+
+// ============= TIMELINE EDITOR =============
+const BLOCK_COLORS = [
+  "#e8c547", "#ff6b35", "#4ecdc4", "#b388ff", "#ff5e78",
+  "#7bed9f", "#70a1ff", "#ffa502", "#ff6348", "#2ed573",
+  "#1e90ff", "#ff4757", "#ffd32a", "#05c46b", "#d2dae2"
+];
+
+let tlZoom = 100; // pixels per second
+let tlOffset = 0; // offset in seconds (what time is at the left edge)
+let tlSelectedLine = -1;
+let tlDragState = null; // { type: 'move'|'left'|'right', lineIdx, startX, origStart, origEnd }
+let tlSnap = true;
+let tlWaveformData = null;
+let tlAnimFrame = null;
+
+function getBlockColor(i) {
+  // Assign colors skipping gaps
+  let colorIdx = 0;
+  for (let j = 0; j < i; j++) {
+    if (lines[j] !== "___GAP___") colorIdx++;
+  }
+  return lines[i] === "___GAP___" ? "#3a3a4a" : BLOCK_COLORS[colorIdx % BLOCK_COLORS.length];
+}
+
+// Generate waveform data from audio
+async function generateWaveform() {
+  if (!rawAudioFile) return;
+  try {
+    const arrayBuffer = await rawAudioFile.arrayBuffer();
+    const actx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await actx.decodeAudioData(arrayBuffer);
+    const channel = buf.getChannelData(0);
+    // Downsample to ~500 points per second
+    const samplesPerPoint = Math.floor(buf.sampleRate / 500);
+    const points = [];
+    for (let i = 0; i < channel.length; i += samplesPerPoint) {
+      let max = 0;
+      for (let j = i; j < Math.min(i + samplesPerPoint, channel.length); j++) {
+        max = Math.max(max, Math.abs(channel[j]));
+      }
+      points.push(max);
+    }
+    tlWaveformData = { points, duration: buf.duration, pointsPerSec: 500 };
+    actx.close();
+  } catch(e) {
+    console.warn("Waveform generation failed:", e);
+  }
+}
+
+function drawWaveform() {
+  const canvas = document.getElementById("timelineWaveform");
+  const scroll = document.getElementById("timelineScroll");
+  if (!canvas || !scroll) return;
+  canvas.width = scroll.clientWidth;
+  canvas.height = scroll.clientHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!tlWaveformData) return;
+  const { points, pointsPerSec } = tlWaveformData;
+  const centerY = canvas.height / 2;
+  const halfH = canvas.height * 0.4;
+
+  ctx.fillStyle = "rgba(232,197,71,0.4)";
+
+  for (let px = 0; px < canvas.width; px++) {
+    const timeSec = tlOffset + px / tlZoom;
+    if (timeSec < 0) continue;
+    const pointIdx = Math.floor(timeSec * pointsPerSec);
+    if (pointIdx >= points.length) break;
+    const amp = points[pointIdx] * halfH;
+    ctx.fillRect(px, centerY - amp, 1, amp * 2);
+  }
+}
+
+function drawRuler() {
+  const ruler = document.getElementById("timelineRuler");
+  const scroll = document.getElementById("timelineScroll");
+  if (!ruler || !scroll) return;
+  ruler.innerHTML = "";
+  const w = scroll.clientWidth;
+
+  // Determine tick interval based on zoom
+  let interval = 1;
+  if (tlZoom < 30) interval = 5;
+  else if (tlZoom < 60) interval = 2;
+  else if (tlZoom > 200) interval = 0.5;
+  else if (tlZoom > 400) interval = 0.25;
+
+  const startTime = Math.max(0, Math.floor(tlOffset / interval) * interval);
+  const endTime = tlOffset + w / tlZoom;
+
+  for (let t = startTime; t <= endTime; t += interval) {
+    const px = (t - tlOffset) * tlZoom;
+    if (px < 0 || px > w) continue;
+
+    const tick = document.createElement("div");
+    tick.className = "ruler-tick";
+    tick.style.left = px + "px";
+    ruler.appendChild(tick);
+
+    const label = document.createElement("div");
+    label.className = "ruler-label";
+    label.style.left = px + "px";
+    const mins = Math.floor(t / 60);
+    const secs = t % 60;
+    label.textContent = mins + ":" + (secs < 10 ? "0" : "") + (Number.isInteger(secs) ? secs : secs.toFixed(1));
+    ruler.appendChild(label);
+
+    // Sub-ticks
+    if (interval >= 1) {
+      for (let st = 1; st < (interval >= 2 ? interval : 4); st++) {
+        const subT = t + (interval >= 2 ? 1 : 0.25) * st;
+        const subPx = (subT - tlOffset) * tlZoom;
+        if (subPx > 0 && subPx < w) {
+          const subTick = document.createElement("div");
+          subTick.className = "ruler-tick";
+          subTick.style.left = subPx + "px";
+          subTick.style.height = "4px";
+          subTick.style.opacity = "0.3";
+          ruler.appendChild(subTick);
+        }
+      }
+    }
+  }
+}
+
+function buildTimelineBlocks() {
+  const container = document.getElementById("timelineBlocks");
+  const scroll = document.getElementById("timelineScroll");
+  const playhead = document.getElementById("timelinePlayhead");
+  if (!container || !scroll) return;
+  container.innerHTML = "";
+  const w = scroll.clientWidth;
+
+  // Position playhead
+  if (playhead) {
+    const px = (audio.currentTime - tlOffset) * tlZoom;
+    playhead.style.left = px + "px";
+    playhead.style.display = (px >= -2 && px <= w + 2) ? "block" : "none";
+  }
+
+  // Stack rows if blocks overlap
+  const rows = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const start = timestamps[i] ?? historyTimestamps[i];
+    const end = endTimestamps[i] ?? historyEndTimestamps[i];
+    if (start == null) continue;
+    const endT = end ?? (start + 1);
+
+    const x1 = (start - tlOffset) * tlZoom;
+    const x2 = (endT - tlOffset) * tlZoom;
+    if (x2 < -50 || x1 > w + 50) continue;
+
+    // Find a row
+    let row = 0;
+    for (row = 0; row < rows.length; row++) {
+      if (rows[row] <= x1 - 2) break;
+    }
+    if (row >= rows.length) rows.push(0);
+    rows[row] = x2;
+
+    const block = document.createElement("div");
+    block.className = "tl-block" + (lines[i] === "___GAP___" ? " is-gap" : "") + (i === tlSelectedLine ? " selected" : "");
+    block.style.left = x1 + "px";
+    block.style.width = Math.max(x2 - x1, 4) + "px";
+    block.style.top = (row * 32 + 4) + "px";
+    block.style.background = getBlockColor(i);
+    block.textContent = lines[i] === "___GAP___" ? "gap" : lines[i];
+    block.dataset.idx = i;
+
+    // Left handle
+    const lh = document.createElement("div");
+    lh.className = "tl-handle left";
+    lh.dataset.idx = i;
+    lh.dataset.side = "left";
+    block.appendChild(lh);
+
+    // Right handle
+    const rh = document.createElement("div");
+    rh.className = "tl-handle right";
+    rh.dataset.idx = i;
+    rh.dataset.side = "right";
+    block.appendChild(rh);
+
+    container.appendChild(block);
+  }
+
+  // Remove edit bar on re-render (will be shown on double-click)
+  const existingBar = document.querySelector(".tl-edit-bar");
+  if (existingBar) existingBar.remove();
+}
+
+function showTimelineEditBar() {
+  // Remove any existing edit bar
+  const existing = document.querySelector(".tl-edit-bar");
+  if (existing) existing.remove();
+
+  if (tlSelectedLine < 0 || tlSelectedLine >= lines.length) return;
+  const container = document.getElementById("timelineBlocks");
+  if (!container) return;
+
+  const block = container.querySelector(`.tl-block[data-idx="${tlSelectedLine}"]`);
+  if (!block) return;
+
+  const bar = document.createElement("div");
+  bar.className = "tl-edit-bar";
+
+  const input = document.createElement("input");
+  input.className = "tl-edit-input";
+  input.type = "text";
+  const originalValue = lines[tlSelectedLine] === "___GAP___" ? "" : lines[tlSelectedLine];
+  input.value = originalValue;
+  input.placeholder = lines[tlSelectedLine] === "___GAP___" ? "gap" : "Edit lyric...";
+  bar.appendChild(input);
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.className = "tl-edit-btn";
+  confirmBtn.textContent = "✓";
+  confirmBtn.title = "Confirm edit";
+  confirmBtn.style.display = "none";
+  bar.appendChild(confirmBtn);
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.className = "tl-edit-btn delete";
+  deleteBtn.innerHTML = "🗑";
+  deleteBtn.title = "Delete this line";
+  bar.appendChild(deleteBtn);
+
+  // Show confirm button only when text has changed
+  input.addEventListener("input", () => {
+    confirmBtn.style.display = input.value.trim() !== originalValue ? "" : "none";
+  });
+
+  // Overlay at top of timeline scroll area (over the ruler, not the blocks)
+  const scroll = document.getElementById("timelineScroll");
+  bar.style.position = "absolute";
+  bar.style.top = "0";
+  bar.style.left = "0";
+  bar.style.right = "0";
+  bar.style.transform = "none";
+  bar.style.justifyContent = "center";
+  bar.style.borderRadius = "0";
+  scroll.appendChild(bar);
+
+  requestAnimationFrame(() => input.focus());
+
+  // Confirm edit
+  function applyEdit() {
+    saveUndoState();
+    const val = input.value.trim();
+    if (val === "" && lines[tlSelectedLine] !== "___GAP___") {
+      lines[tlSelectedLine] = "___GAP___";
+    } else if (val !== "") {
+      lines[tlSelectedLine] = val;
+    }
+    tlSelectedLine = -1;
+    syncLinesToTextarea();
+    buildPreviewLines();
+    renderTimeline();
+    autoSave();
+  }
+
+  confirmBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    applyEdit();
+  });
+
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { applyEdit(); }
+    if (e.key === "Escape") { tlSelectedLine = -1; renderTimeline(); }
+  });
+
+  // Delete line
+  deleteBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    saveUndoState();
+    const idx = tlSelectedLine;
+    lines.splice(idx, 1);
+    timestamps.splice(idx, 1);
+    endTimestamps.splice(idx, 1);
+    historyTimestamps.splice(idx, 1);
+    historyEndTimestamps.splice(idx, 1);
+    tlSelectedLine = -1;
+    syncLinesToTextarea();
+    buildPreviewLines();
+    renderTimeline();
+  });
+}
+
+function renderTimeline() {
+  drawWaveform();
+  drawRuler();
+  buildTimelineBlocks();
+
+  const tlTime = document.getElementById("tlTime");
+  if (tlTime) {
+    const t = audio.currentTime;
+    const m = Math.floor(t / 60);
+    const s = (t % 60).toFixed(1);
+    tlTime.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+  }
+}
+
+function buildAdjustList() {
+  // Generate waveform if needed
+  if (!tlWaveformData) generateWaveform().then(() => renderTimeline());
+  tlOffset = 0;
+  renderTimeline();
+}
+
+function snapTime(t) {
+  if (!tlSnap) return t;
+  // Snap to 0.05s grid
+  return Math.round(t * 20) / 20;
+}
+
+// Timeline interaction: drag blocks, seek, zoom
+function initTimelineInteractions() {
+  const scroll = document.getElementById("timelineScroll");
+  const blocksEl = document.getElementById("timelineBlocks");
+  if (!scroll) return;
+
+  // Pointer events for dragging blocks
+  let lastClickTime = 0;
+  let lastClickIdx = -1;
+
+  blocksEl.addEventListener("pointerdown", (e) => {
+    // Don't intercept clicks on the edit bar
+    if (e.target.closest(".tl-edit-bar")) return;
+
+    const handle = e.target.closest(".tl-handle");
+    const block = e.target.closest(".tl-block");
+    if (!handle && !block) return;
+
+    const idx = parseInt((handle || block).dataset.idx);
+    const now = performance.now();
+
+    // Detect double-click manually (since preventDefault blocks native dblclick)
+    if (!handle && idx === lastClickIdx && now - lastClickTime < 400) {
+      lastClickTime = 0;
+      lastClickIdx = -1;
+      tlSelectedLine = idx;
+      showTimelineEditBar();
+      return;
+    }
+    lastClickTime = now;
+    lastClickIdx = idx;
+
+    tlSelectedLine = idx;
+    saveUndoState();
+
+    const side = handle ? handle.dataset.side : null;
+    const startX = e.clientX;
+    const origStart = timestamps[idx] ?? historyTimestamps[idx] ?? 0;
+    const origEnd = endTimestamps[idx] ?? historyEndTimestamps[idx] ?? origStart + 1;
+
+    tlDragState = {
+      type: side === "left" ? "left" : side === "right" ? "right" : "move",
+      lineIdx: idx,
+      startX,
+      origStart,
+      origEnd
+    };
+
+    e.preventDefault();
+    e.stopPropagation();
+    blocksEl.setPointerCapture(e.pointerId);
+    renderTimeline();
+  });
+
+  blocksEl.addEventListener("pointermove", (e) => {
+    if (!tlDragState) return;
+    const dx = e.clientX - tlDragState.startX;
+    const dt = dx / tlZoom;
+    const { type, lineIdx, origStart, origEnd } = tlDragState;
+
+    if (type === "move") {
+      const newStart = snapTime(Math.max(0, origStart + dt));
+      const dur = origEnd - origStart;
+      timestamps[lineIdx] = newStart;
+      historyTimestamps[lineIdx] = newStart;
+      endTimestamps[lineIdx] = newStart + dur;
+      historyEndTimestamps[lineIdx] = newStart + dur;
+    } else if (type === "left") {
+      const newStart = snapTime(Math.max(0, Math.min(origStart + dt, origEnd - 0.05)));
+      timestamps[lineIdx] = newStart;
+      historyTimestamps[lineIdx] = newStart;
+    } else if (type === "right") {
+      const newEnd = snapTime(Math.max(origStart + 0.05, origEnd + dt));
+      endTimestamps[lineIdx] = newEnd;
+      historyEndTimestamps[lineIdx] = newEnd;
+    }
+
+    renderTimeline();
+  });
+
+  blocksEl.addEventListener("pointerup", () => {
+    if (tlDragState) autoSave();
+    tlDragState = null;
+  });
+
+  // Click on empty timeline area to seek and deselect
+  scroll.addEventListener("click", (e) => {
+    if (e.target.closest(".tl-block") || e.target.closest(".tl-handle") || e.target.closest(".tl-edit-bar")) return;
+    tlSelectedLine = -1;
+    const rect = scroll.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const seekTime = tlOffset + clickX / tlZoom;
+    if (seekTime >= 0 && seekTime <= (audio.duration || 999)) {
+      audio.currentTime = seekTime;
+    }
+    renderTimeline();
+  });
+
+  // Zoom with scroll wheel (ctrl/meta + wheel = zoom, plain wheel = scroll)
+  scroll.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2) {
+      // Zoom
+      const factor = e.deltaY > 0 ? 0.85 : 1.18;
+      tlZoom = Math.max(15, Math.min(800, tlZoom * factor));
+    } else {
+      // Horizontal scroll
+      tlOffset += e.deltaX / tlZoom;
+      tlOffset = Math.max(0, tlOffset);
+    }
+    renderTimeline();
+  }, { passive: false });
+
+  // Pinch zoom (trackpad)
+  let lastPinchDist = 0;
+  scroll.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      lastPinchDist = Math.sqrt(dx * dx + dy * dy);
+    }
+  });
+  scroll.addEventListener("touchmove", (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const scale = dist / lastPinchDist;
+      tlZoom = Math.max(15, Math.min(800, tlZoom * scale));
+      lastPinchDist = dist;
+      renderTimeline();
+    }
+  }, { passive: false });
+
+  // Zoom buttons
+  // Snap toggle
+  document.getElementById("tlSnapToggle").addEventListener("change", (e) => {
+    tlSnap = e.target.checked;
+  });
+
+  // Play/Pause
+  document.getElementById("tlPlayPause").addEventListener("click", () => {
+    if (audio.paused) {
+      audio.play();
+      document.getElementById("tlPlayPause").textContent = "⏸";
+    } else {
+      audio.pause();
+      document.getElementById("tlPlayPause").textContent = "▶";
+    }
+  });
+}
+
+// Animation loop for timeline during playback
+function tlAnimLoop() {
+  if (mode === "adjust") {
+    if (!audio.paused) {
+      // Auto-scroll when playhead nears right edge
+      const scroll = document.getElementById("timelineScroll");
+      if (scroll) {
+        const w = scroll.clientWidth;
+        const playheadPx = (audio.currentTime - tlOffset) * tlZoom;
+        if (playheadPx > w * 0.85) {
+          tlOffset = audio.currentTime - (w * 0.15) / tlZoom;
+        } else if (playheadPx < 0) {
+          tlOffset = audio.currentTime;
+        }
+      }
+      renderTimeline();
+      document.getElementById("tlPlayPause").textContent = "⏸";
+    } else {
+      document.getElementById("tlPlayPause").textContent = "▶";
+    }
+  }
+  tlAnimFrame = requestAnimationFrame(tlAnimLoop);
+}
+
+// Start timeline animation
+tlAnimLoop();
+
+// Init interactions once
+initTimelineInteractions();
+
+// Redraw timeline on resize
+window.addEventListener("resize", () => {
+  if (mode === "adjust") renderTimeline();
+});
+
+// Word-by-word timing helper
+// Given a currentTime, returns { word, lineIdx, wordIdx, progress } or null
+function getActiveWord(ct, ts, ets) {
+  // Find which line is active
+  let activeLineIdx = -1;
+  for (let i = 0; i < ts.length; i++) {
+    if (ts[i] == null) continue;
+    if (ct < ts[i]) continue;
+    let effectiveEnd = ets[i];
+    if (effectiveEnd == null) {
+      for (let j = i + 1; j < ts.length; j++) {
+        if (ts[j] != null) { effectiveEnd = ts[j]; break; }
+      }
+    }
+    if (effectiveEnd != null && ct > effectiveEnd) continue;
+    if (effectiveEnd == null && ets[i] == null) {
+      if (ct > ts[i] + 5) continue;
+    }
+    activeLineIdx = i;
+  }
+  if (activeLineIdx < 0 || lines[activeLineIdx] === "___GAP___") return null;
+
+  const lineText = lines[activeLineIdx];
+  const words = lineText.split(/\s+/).filter(w => w.length > 0);
+  if (words.length === 0) return null;
+
+  const lineStart = ts[activeLineIdx];
+  let lineEnd = ets[activeLineIdx];
+  if (lineEnd == null) {
+    for (let j = activeLineIdx + 1; j < ts.length; j++) {
+      if (ts[j] != null) { lineEnd = ts[j]; break; }
+    }
+  }
+  if (lineEnd == null) lineEnd = lineStart + 5;
+
+  const dur = lineEnd - lineStart;
+  const elapsed = ct - lineStart;
+  const wordDur = dur / words.length;
+  const wordIdx = Math.min(Math.floor(elapsed / wordDur), words.length - 1);
+  const wordProgress = (elapsed - wordIdx * wordDur) / wordDur;
+
+  return { word: words[wordIdx], lineIdx: activeLineIdx, wordIdx, wordCount: words.length, progress: wordProgress };
+}
+
+// Preview
+function buildPreviewLines() {
+  previewLyrics.innerHTML = "";
+  const inner = document.createElement("div");
+  inner.className = "preview-lyrics-inner";
+  inner.id = "previewLyricsInner";
+
+  if (previewSettings.displayMode === "word") {
+    // Single centered word element
+    const p = document.createElement("p");
+    p.className = "preview-line";
+    p.id = "wordModeDisplay";
+    p.style.opacity = "0";
+    inner.appendChild(p);
+  } else {
+    lines.forEach((line, i) => {
+      const p = document.createElement("p");
+      p.className = "preview-line";
+      if (line === "___GAP___") {
+        p.innerHTML = "&nbsp;";
+        p.style.minHeight = "1.5em";
+      } else {
+        p.textContent = line;
+      }
+      p.dataset.index = i;
+      inner.appendChild(p);
+    });
+  }
+  previewLyrics.appendChild(inner);
+  updatePreviewStyles(-1);
+}
+
+function updatePreviewActive() {
+  const ct = audio.currentTime;
+  let active = -1;
+
+  // Walk forward to find which line is active at current time
+  for (let i = 0; i < timestamps.length; i++) {
+    if (timestamps[i] == null) continue;
+    if (ct < timestamps[i]) continue;
+
+    // Determine effective end
+    let effectiveEnd = endTimestamps[i];
+    if (effectiveEnd == null) {
+      for (let j = i + 1; j < timestamps.length; j++) {
+        if (timestamps[j] != null) { effectiveEnd = timestamps[j]; break; }
+      }
+    }
+    if (effectiveEnd != null && ct > effectiveEnd) continue;
+    // Last synced line with no end: show for 5s then clear
+    if (effectiveEnd == null && endTimestamps[i] == null) {
+      if (ct > timestamps[i] + 5) continue;
+    }
+    active = i;
+  }
+
+  // Skip gap lines — find last real line before
+  if (active >= 0 && lines[active] === "___GAP___") {
+    let fallback = -1;
+    for (let i = active - 1; i >= 0; i--) {
+      if (lines[i] !== "___GAP___" && timestamps[i] != null && ct >= timestamps[i]) {
+        fallback = i; break;
+      }
+    }
+    active = fallback;
+  }
+
+  const changed = active !== activeLine;
+  activeLine = active;
+  // In word mode, always update since the word changes within the same line
+  updatePreviewStyles(active, changed || previewSettings.displayMode === "word");
+}
+
+function updatePreviewStyles(active, shouldScroll) {
+  const ct = audio.currentTime;
+  const inner = document.getElementById("previewLyricsInner");
+  if (!inner) return;
+  const panel = document.getElementById("previewScreen");
+  panel.style.backgroundColor = previewSettings.bgColor;
+
+  // Word-by-word mode
+  if (previewSettings.displayMode === "word") {
+    const wordEl = document.getElementById("wordModeDisplay");
+    if (!wordEl) return;
+    const result = getActiveWord(ct, timestamps, endTimestamps);
+    if (result) {
+      wordEl.textContent = result.word;
+      wordEl.style.fontFamily = previewSettings.font;
+      const device = document.getElementById("previewScreen");
+      const deviceW = device ? device.clientWidth : 800;
+      const scaleFactor = deviceW / 800;
+      wordEl.style.fontSize = Math.round(fontSize * 16 * scaleFactor) + "px";
+      wordEl.style.color = previewSettings.activeColor;
+      wordEl.style.opacity = "1";
+      wordEl.style.textShadow = previewSettings.glowAmount > 0
+        ? "0 0 " + previewSettings.glowAmount + "px " + previewSettings.activeColor + "44"
+        : "none";
+      if (previewSettings.animation === "none") {
+        wordEl.style.transition = "none";
+      } else if (previewSettings.animation === "slow") {
+        wordEl.style.transition = "opacity 0.15s ease";
+      } else {
+        wordEl.style.transition = "opacity 0.08s ease";
+      }
+    } else {
+      wordEl.style.opacity = "0";
+    }
+    // Center vertically
+    inner.style.transform = "translateY(0)";
+    inner.style.justifyContent = "center";
+    inner.style.height = "100%";
+    return;
+  }
+
+  // Line-by-line mode (original)
+  const items = inner.children;
+
+  for (let i = 0; i < items.length; i++) {
+    const el = items[i];
+    const isActive = i === active;
+    const isPast = timestamps[i] != null && endTimestamps[i] != null && ct > endTimestamps[i];
+
+    el.style.fontFamily = previewSettings.font;
+    // Scale font to fit the preview device — use px based on device width
+    const device = document.getElementById("previewScreen");
+    const deviceW = device ? device.clientWidth : 800;
+    const scaleFactor = deviceW / 800; // 800px = reference width
+    const activePx = Math.round(fontSize * 16 * scaleFactor);
+    const inactivePx = Math.round(fontSize * 0.6 * 16 * scaleFactor);
+    el.style.fontSize = (isActive ? activePx : inactivePx) + "px";
+    el.style.whiteSpace = "nowrap";
+    el.style.color = isActive ? previewSettings.activeColor : previewSettings.inactiveColor + (isPast ? "66" : "44");
+    el.style.textShadow = isActive && previewSettings.glowAmount > 0
+      ? "0 0 " + previewSettings.glowAmount + "px " + previewSettings.activeColor + "44"
+      : "none";
+
+    if (previewSettings.inactiveStyle === "hidden") {
+      el.style.opacity = isActive ? 1 : 0;
+    } else if (previewSettings.inactiveStyle === "visible") {
+      el.style.opacity = isActive ? 1 : isPast ? 0.5 : 0.35;
+    } else {
+      el.style.opacity = isActive ? 1 : isPast ? 0.3 : 0.15;
+    }
+
+    // Apply animation level to opacity fade
+    if (previewSettings.animation === "none") {
+      el.style.transition = "none";
+    } else if (previewSettings.animation === "slow") {
+      el.style.transition = "opacity 0.4s ease";
+    } else {
+      el.style.transition = "opacity 0.15s ease";
+    }
+  }
+
+  // Center the active line in the container using transform
+  if (active >= 0 && items[active]) {
+    const containerHeight = previewLyrics.offsetHeight;
+    const activeEl = items[active];
+    const activeTop = activeEl.offsetTop;
+    const activeHeight = activeEl.offsetHeight;
+    const targetY = (containerHeight / 2) - activeTop - (activeHeight / 2);
+    inner.style.transform = "translateY(" + targetY + "px)";
+  } else if (active === -1) {
+    // No active line — center the inner container
+    inner.style.transform = "translateY(0)";
+  }
+}
+
+// Preview settings state
+const previewSettings = {
+  font: "'Bebas Neue', cursive",
+  activeColor: "#e8c547",
+  inactiveColor: "#3a3a4a",
+  bgColor: "#0a0a0f",
+  glowAmount: 40,
+  inactiveStyle: "hidden",
+  animation: "smooth",
+  displayMode: "line",
+  aspectRatio: "16:9"
+};
+
+// Aspect ratio toggle
+function applyAspectRatio() {
+  const preview = document.getElementById("adjustPreview");
+  if (!preview) return;
+  preview.setAttribute("data-ratio", previewSettings.aspectRatio);
+}
+
+document.querySelectorAll("#aspectToggle .aspect-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const ratio = btn.dataset.ratio;
+    if (ratio === previewSettings.aspectRatio) return;
+    previewSettings.aspectRatio = ratio;
+    document.querySelectorAll("#aspectToggle .aspect-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    applyAspectRatio();
+  });
+});
+
+applyAspectRatio();
+
+// ============= UNDO / REDO =============
+const undoStack = [];
+const redoStack = [];
+const MAX_UNDO = 50;
+
+function saveUndoState() {
+  undoStack.push({
+    lines: [...lines],
+    timestamps: [...timestamps],
+    endTimestamps: [...endTimestamps],
+    historyTimestamps: [...historyTimestamps],
+    historyEndTimestamps: [...historyEndTimestamps],
+  });
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+  redoStack.length = 0;
+}
+
+function undo() {
+  if (undoStack.length === 0) return;
+  redoStack.push({
+    lines: [...lines], timestamps: [...timestamps], endTimestamps: [...endTimestamps],
+    historyTimestamps: [...historyTimestamps], historyEndTimestamps: [...historyEndTimestamps],
+  });
+  const state = undoStack.pop();
+  Object.assign(window, { lines: state.lines, timestamps: state.timestamps, endTimestamps: state.endTimestamps,
+    historyTimestamps: state.historyTimestamps, historyEndTimestamps: state.historyEndTimestamps });
+  lines = state.lines; timestamps = state.timestamps; endTimestamps = state.endTimestamps;
+  historyTimestamps = state.historyTimestamps; historyEndTimestamps = state.historyEndTimestamps;
+  tlSelectedLine = -1;
+  syncLinesToTextarea(); buildPreviewLines();
+  if (mode === "adjust") renderTimeline();
+  if (mode === "sync") buildSyncList();
+  autoSave();
+}
+
+function redo() {
+  if (redoStack.length === 0) return;
+  undoStack.push({
+    lines: [...lines], timestamps: [...timestamps], endTimestamps: [...endTimestamps],
+    historyTimestamps: [...historyTimestamps], historyEndTimestamps: [...historyEndTimestamps],
+  });
+  const state = redoStack.pop();
+  lines = state.lines; timestamps = state.timestamps; endTimestamps = state.endTimestamps;
+  historyTimestamps = state.historyTimestamps; historyEndTimestamps = state.historyEndTimestamps;
+  tlSelectedLine = -1;
+  syncLinesToTextarea(); buildPreviewLines();
+  if (mode === "adjust") renderTimeline();
+  if (mode === "sync") buildSyncList();
+  autoSave();
+}
+
+// ============= BACKGROUND IMAGE =============
+let bgImageDataUrl = null;
+let bgImageEl = null;
+
+document.getElementById("bgImageBtn").addEventListener("click", () => document.getElementById("bgImageInput").click());
+
+document.getElementById("bgImageInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    bgImageDataUrl = ev.target.result;
+    bgImageEl = new Image();
+    bgImageEl.src = bgImageDataUrl;
+    document.getElementById("bgImageName").textContent = "✓ " + file.name;
+    document.getElementById("bgImageName").style.display = "block";
+    document.getElementById("bgImageClear").style.display = "block";
+    applyBgImage();
+    autoSave();
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById("bgImageClear").addEventListener("click", () => {
+  bgImageDataUrl = null; bgImageEl = null;
+  document.getElementById("bgImageName").style.display = "none";
+  document.getElementById("bgImageClear").style.display = "none";
+  document.getElementById("bgImageInput").value = "";
+  applyBgImage(); autoSave();
+});
+
+function applyBgImage() {
+  const screen = document.getElementById("previewScreen");
+  if (!screen) return;
+  if (bgImageDataUrl) {
+    screen.style.backgroundImage = `url(${bgImageDataUrl})`;
+    screen.style.backgroundSize = "cover";
+    screen.style.backgroundPosition = "center";
+  } else {
+    screen.style.backgroundImage = "none";
+  }
+}
+
+// ============= AUTO-SAVE =============
+function autoSave() {
+  try {
+    const state = {
+      _v: 2,
+      lines, timestamps, endTimestamps, historyTimestamps, historyEndTimestamps,
+      currentSyncIndex, previewSettings: {...previewSettings},
+      fontSize, lyrics: lyricsArea.value,
+    };
+    localStorage.setItem("lyricSync_state", JSON.stringify(state));
+  } catch(e) {}
+}
+
+function autoLoad() {
+  try {
+    const raw = localStorage.getItem("lyricSync_state");
+    if (!raw) return false;
+    const state = JSON.parse(raw);
+    if (!state._v || state._v < 2) { localStorage.removeItem("lyricSync_state"); return false; }
+    if (!state.lines || !state.lines.length) return false;
+    if (!Array.isArray(state.lines) || !Array.isArray(state.timestamps)) return false;
+    lines = state.lines; timestamps = state.timestamps; endTimestamps = state.endTimestamps;
+    historyTimestamps = state.historyTimestamps || new Array(lines.length).fill(null);
+    historyEndTimestamps = state.historyEndTimestamps || new Array(lines.length).fill(null);
+    currentSyncIndex = state.currentSyncIndex || 0;
+    if (state.lyrics) lyricsArea.value = state.lyrics;
+    if (state.fontSize) { fontSize = state.fontSize; document.getElementById("sizeSlider").value = fontSize; }
+    if (state.previewSettings) {
+      Object.assign(previewSettings, state.previewSettings);
+      try {
+        document.getElementById("fontSelect").value = previewSettings.font;
+        document.getElementById("activeColorPicker").value = previewSettings.activeColor;
+        document.getElementById("inactiveColorPicker").value = previewSettings.inactiveColor;
+        document.getElementById("bgColorPicker").value = previewSettings.bgColor;
+        document.getElementById("glowSlider").value = previewSettings.glowAmount;
+        document.getElementById("inactiveStyleSelect").value = previewSettings.inactiveStyle;
+        document.getElementById("animationSelect").value = previewSettings.animation;
+      } catch(e) {}
+      applyAspectRatio();
+      document.querySelectorAll("#aspectToggle .aspect-btn").forEach(b => b.classList.toggle("active", b.dataset.ratio === previewSettings.aspectRatio));
+    }
+    return true;
+  } catch(e) { localStorage.removeItem("lyricSync_state"); return false; }
+}
+
+setInterval(autoSave, 5000);
+
+// Settings panel toggle
+const settingsToggle = document.getElementById("settingsToggle");
+const settingsPanel = document.getElementById("settingsPanel");
+settingsToggle.addEventListener("click", () => {
+  settingsPanel.classList.toggle("open");
+  settingsToggle.classList.toggle("active");
+});
+
+// Font select
+const fontSelect = document.getElementById("fontSelect");
+fontSelect.addEventListener("change", (e) => {
+  previewSettings.font = e.target.value;
+  updatePreviewStyles(activeLine);
+});
+
+// Font file import
+document.getElementById("fontFileInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const fontName = file.name.replace(/\.(ttf|otf|woff2?)/i, "").replace(/[-_]/g, " ");
+  const arrayBuffer = await file.arrayBuffer();
+
+  try {
+    const fontFace = new FontFace(fontName, arrayBuffer);
+    await fontFace.load();
+    document.fonts.add(fontFace);
+
+    // Add to the select dropdown
+    const option = document.createElement("option");
+    option.value = "'" + fontName + "', sans-serif";
+    option.textContent = fontName + " ✦";
+    fontSelect.appendChild(option);
+    fontSelect.value = option.value;
+
+    // Apply it
+    previewSettings.font = option.value;
+    updatePreviewStyles(activeLine);
+
+    // Show confirmation
+    document.getElementById("fontImportName").style.display = "block";
+    document.getElementById("fontImportName").textContent = "✓ " + fontName;
+  } catch(err) {
+    alert("Could not load font: " + err.message);
+  }
+});
+
+// Size slider
+const sizeSlider = document.getElementById("sizeSlider");
+sizeSlider.addEventListener("input", (e) => {
+  fontSize = parseFloat(e.target.value);
+  updatePreviewStyles(activeLine);
+});
+
+// Glow slider
+document.getElementById("glowSlider").addEventListener("input", (e) => {
+  previewSettings.glowAmount = parseInt(e.target.value);
+  updatePreviewStyles(activeLine);
+});
+
+// Inactive style
+document.getElementById("inactiveStyleSelect").addEventListener("change", (e) => {
+  previewSettings.inactiveStyle = e.target.value;
+  updatePreviewStyles(activeLine);
+});
+
+// Animation level
+document.getElementById("animationSelect").addEventListener("change", (e) => {
+  previewSettings.animation = e.target.value;
+  const inner = document.getElementById("previewLyricsInner");
+  if (inner) {
+    if (e.target.value === "none") {
+      inner.style.transition = "none";
+    } else if (e.target.value === "slow") {
+      inner.style.transition = "transform 0.5s ease";
+    } else {
+      inner.style.transition = "transform 0.15s ease";
+    }
+  }
+  updatePreviewStyles(activeLine);
+});
+
+// Display mode
+// Store line-mode state for toggling back
+let lineModeBak = null;
+
+function splitLinesToWords() {
+  // Save current line state
+  lineModeBak = {
+    lines: [...lines],
+    timestamps: [...timestamps],
+    endTimestamps: [...endTimestamps],
+    historyTimestamps: [...historyTimestamps],
+    historyEndTimestamps: [...historyEndTimestamps],
+    currentSyncIndex: currentSyncIndex,
+  };
+
+  const newLines = [];
+  const newTs = [];
+  const newEts = [];
+  const newHts = [];
+  const newHets = [];
+  let newSyncIdx = 0;
+  let syncIdxMapped = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    // Track where currentSyncIndex maps to in the new array
+    if (!syncIdxMapped && i >= currentSyncIndex) {
+      newSyncIdx = newLines.length;
+      syncIdxMapped = true;
+    }
+
+    if (lines[i] === "___GAP___") {
+      newLines.push("___GAP___");
+      newTs.push(timestamps[i]);
+      newEts.push(endTimestamps[i]);
+      newHts.push(historyTimestamps[i]);
+      newHets.push(historyEndTimestamps[i]);
+      continue;
+    }
+    const words = lines[i].split(/\s+/).filter(w => w.length > 0);
+    if (words.length === 0) continue;
+
+    const start = timestamps[i] ?? historyTimestamps[i];
+    const end = endTimestamps[i] ?? historyEndTimestamps[i];
+
+    if (start != null && end != null) {
+      const dur = end - start;
+      const wordDur = dur / words.length;
+      words.forEach((word, wi) => {
+        newLines.push(word);
+        newTs.push(start + wi * wordDur);
+        newEts.push(start + (wi + 1) * wordDur);
+        newHts.push(start + wi * wordDur);
+        newHets.push(start + (wi + 1) * wordDur);
+      });
+    } else {
+      words.forEach((word) => {
+        newLines.push(word);
+        newTs.push(null);
+        newEts.push(null);
+        newHts.push(null);
+        newHets.push(null);
+      });
+    }
+  }
+
+  if (!syncIdxMapped) newSyncIdx = newLines.length;
+
+  lines = newLines;
+  timestamps = newTs;
+  endTimestamps = newEts;
+  historyTimestamps = newHts;
+  historyEndTimestamps = newHets;
+  currentSyncIndex = newSyncIdx;
+}
+
+function mergeWordsToLines() {
+  if (!lineModeBak) return;
+  // Restore line state — but incorporate any timing adjustments from word mode
+  // by mapping word timestamps back onto lines
+  const bak = lineModeBak;
+  const newTs = [...bak.timestamps];
+  const newEts = [...bak.endTimestamps];
+  const newHts = [...bak.historyTimestamps];
+  const newHets = [...bak.historyEndTimestamps];
+
+  // Walk through current word array and map times back
+  let wordIdx = 0;
+  for (let i = 0; i < bak.lines.length; i++) {
+    if (bak.lines[i] === "___GAP___") {
+      // Find matching gap in words
+      while (wordIdx < lines.length && lines[wordIdx] !== "___GAP___") wordIdx++;
+      if (wordIdx < lines.length) {
+        newTs[i] = timestamps[wordIdx];
+        newEts[i] = endTimestamps[wordIdx];
+        newHts[i] = historyTimestamps[wordIdx];
+        newHets[i] = historyEndTimestamps[wordIdx];
+        wordIdx++;
+      }
+      continue;
+    }
+    const words = bak.lines[i].split(/\s+/).filter(w => w.length > 0);
+    if (words.length === 0) continue;
+
+    // First word's start = line start, last word's end = line end
+    if (wordIdx < lines.length && timestamps[wordIdx] != null) {
+      newTs[i] = timestamps[wordIdx];
+      newHts[i] = timestamps[wordIdx];
+    }
+    const lastWordIdx = wordIdx + words.length - 1;
+    if (lastWordIdx < lines.length && endTimestamps[lastWordIdx] != null) {
+      newEts[i] = endTimestamps[lastWordIdx];
+      newHets[i] = endTimestamps[lastWordIdx];
+    }
+    wordIdx += words.length;
+  }
+
+  lines = [...bak.lines];
+  timestamps = newTs;
+  endTimestamps = newEts;
+  historyTimestamps = newHts;
+  historyEndTimestamps = newHets;
+  currentSyncIndex = bak.currentSyncIndex;
+  lineModeBak = null;
+}
+
+document.querySelectorAll("#displayModeToggle .mode-toggle-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const val = btn.dataset.value;
+    if (val === previewSettings.displayMode) return;
+    document.querySelectorAll("#displayModeToggle .mode-toggle-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    previewSettings.displayMode = val;
+
+    if (val === "word") {
+      splitLinesToWords();
+    } else {
+      mergeWordsToLines();
+    }
+
+    tlSelectedLine = -1;
+    buildPreviewLines();
+    buildSyncList();
+    if (tlWaveformData) renderTimeline();
+    updatePreviewStyles(activeLine);
+    syncLinesToTextarea();
+  });
+});
+
+// Color swatches helper
+function setupColorSwatches(containerId, pickerId, settingKey) {
+  const container = document.getElementById(containerId);
+  const picker = document.getElementById(pickerId);
+
+  function setActive(color) {
+    container.querySelectorAll(".color-swatch").forEach(s => {
+      s.classList.toggle("active", s.dataset.color === color);
+    });
+    picker.value = color;
+  }
+
+  container.querySelectorAll(".color-swatch").forEach(swatch => {
+    swatch.addEventListener("click", () => {
+      previewSettings[settingKey] = swatch.dataset.color;
+      setActive(swatch.dataset.color);
+      updatePreviewStyles(activeLine);
+    });
+  });
+
+  picker.addEventListener("input", (e) => {
+    previewSettings[settingKey] = e.target.value;
+    setActive("");
+    updatePreviewStyles(activeLine);
+  });
+
+  // Set initial active
+  setActive(previewSettings[settingKey]);
+}
+
+setupColorSwatches("activeColorOptions", "activeColorPicker", "activeColor");
+setupColorSwatches("inactiveColorOptions", "inactiveColorPicker", "inactiveColor");
+setupColorSwatches("bgColorOptions", "bgColorPicker", "bgColor");
+
+// Tabs
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    const m = tab.dataset.mode;
+    if (m === "sync" && !lines.length) return;
+    if (m === "adjust" && !timestamps.some(t => t != null)) return;
+    if (m === "preview" && !timestamps.some(t => t != null)) return;
+    setMode(m);
+  });
+});
+
+// Export SRT
+exportBtn.addEventListener("click", () => {
+  let srt = "";
+  let srtIdx = 0;
+  function fmt(t) {
+    const h = Math.floor(t/3600);
+    const m = Math.floor((t%3600)/60);
+    const s = Math.floor(t%60);
+    const ms = Math.floor((t%1)*1000);
+    return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+","+String(ms).padStart(3,"0");
+  }
+  lines.forEach((line, i) => {
+    if (timestamps[i] == null || line === "___GAP___") return;
+    const start = timestamps[i];
+    const end = endTimestamps[i] ?? (timestamps[i+1] ?? start + 3);
+
+    if (previewSettings.displayMode === "word") {
+      // Split line into individual word entries
+      const words = line.split(/\s+/).filter(w => w.length > 0);
+      if (words.length === 0) return;
+      const dur = end - start;
+      const wordDur = dur / words.length;
+      words.forEach((word, wi) => {
+        srtIdx++;
+        const wStart = start + wi * wordDur;
+        const wEnd = start + (wi + 1) * wordDur;
+        srt += srtIdx + "\n" + fmt(wStart) + " --> " + fmt(wEnd) + "\n" + word + "\n\n";
+      });
+    } else {
+      srtIdx++;
+      srt += srtIdx + "\n" + fmt(start) + " --> " + fmt(end) + "\n" + line + "\n\n";
+    }
+  });
+  const blob = new Blob([srt], { type:"text/srt" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "lyrics.srt";
+  a.click();
+});
+
+// Export FCPXML for DaVinci Resolve
+document.getElementById("exportFCPXMLBtn").addEventListener("click", () => {
+  const FPS = 30;
+  const isPortrait = previewSettings.aspectRatio === "9:16";
+  const WIDTH = isPortrait ? 1080 : 1920;
+  const HEIGHT = isPortrait ? 1920 : 1080;
+
+  // Gather synced lines (expand to words if word-by-word mode)
+  const subs = [];
+  lines.forEach((line, i) => {
+    if (timestamps[i] == null || line === "___GAP___") return;
+    const start = timestamps[i];
+    const end = endTimestamps[i] ?? (timestamps[i+1] ?? start + 3);
+
+    if (previewSettings.displayMode === "word") {
+      const words = line.split(/\s+/).filter(w => w.length > 0);
+      if (words.length === 0) return;
+      const dur = end - start;
+      const wordDur = dur / words.length;
+      words.forEach((word, wi) => {
+        subs.push({ start: start + wi * wordDur, end: start + (wi + 1) * wordDur, text: word });
+      });
+    } else {
+      subs.push({ start, end, text: line });
+    }
+  });
+
+  if (subs.length === 0) {
+    alert("No synced lyrics to export.");
+    return;
+  }
+
+  const totalSeconds = Math.max(...subs.map(s => s.end)) + 2;
+  const totalFrames = Math.round(totalSeconds * FPS);
+
+  function escXml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // Get current font from preview settings
+  const fontName = previewSettings.font.split(",")[0].replace(/['"]/g, "").trim();
+  const fontSizePt = Math.round(fontSize * 16);
+
+  // Convert hex color to FCPXML "R G B A" (0-1 range)
+  function hexToFcpColor(hex) {
+    hex = hex.replace("#", "");
+    const r = parseInt(hex.substring(0, 2), 16) / 255;
+    const g = parseInt(hex.substring(2, 4), 16) / 255;
+    const b = parseInt(hex.substring(4, 6), 16) / 255;
+    return r.toFixed(3) + " " + g.toFixed(3) + " " + b.toFixed(3) + " 1";
+  }
+  const fcpColor = hexToFcpColor(previewSettings.activeColor);
+
+  let titleClips = "";
+  subs.forEach((sub, i) => {
+    const startFrames = Math.round(sub.start * FPS);
+    const durFrames = Math.max(1, Math.round((sub.end - sub.start) * FPS));
+    const text = escXml(sub.text);
+    titleClips += `
+            <title ref="r1" offset="${startFrames}/${FPS}s" name="${text}" duration="${durFrames}/${FPS}s" start="0/1s">
+                <text>
+                    <text-style ref="ts${i+1}">${text}</text-style>
+                </text>
+                <text-style-def id="ts${i+1}">
+                    <text-style font="${escXml(fontName)}" fontSize="${fontSizePt}" fontColor="${fcpColor}" alignment="center"/>
+                </text-style-def>
+            </title>`;
+  });
+
+  const fcpxml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+    <resources>
+        <format id="r0" name="FFVideoFormat${HEIGHT}p${FPS}" frameDuration="1/${FPS}s" width="${WIDTH}" height="${HEIGHT}"/>
+        <effect id="r1" name="Basic Title" uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"/>
+    </resources>
+    <library>
+        <event name="Lyrics">
+            <project name="Lyric Titles">
+                <sequence format="r0" tcStart="0/1s" tcFormat="NDF" duration="${totalFrames}/${FPS}s">
+                    <spine>
+                        <gap offset="0/1s" name="Gap" duration="${totalFrames}/${FPS}s" start="0/1s">${titleClips}
+                        </gap>
+                    </spine>
+                </sequence>
+            </project>
+        </event>
+    </library>
+</fcpxml>`;
+
+  const filename = (rawAudioFile ? rawAudioFile.name.replace(/\.[^.]+$/, "") : "lyrics") + ".fcpxml";
+  const blob = new Blob([fcpxml], { type: "application/xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+
+// In-Browser MP4 Video Render using WebCodecs + mp4-muxer
+document.getElementById("exportASSBtn").addEventListener("click", async () => {
+  if (!rawAudioFile || !timestamps.some(t => t != null)) {
+    alert("Need audio and synced lyrics to render.");
+    return;
+  }
+
+  if (typeof VideoEncoder === "undefined") {
+    alert("Your browser doesn't support WebCodecs. Please use Chrome 94+ or Edge 94+.");
+    return;
+  }
+
+  const btn = document.getElementById("exportASSBtn");
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Loading encoder...";
+
+  let Mp4Muxer;
+  try {
+    Mp4Muxer = await import("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.mjs");
+  } catch(e) {
+    alert("Failed to load MP4 encoder library. Check your internet connection.");
+    btn.disabled = false;
+    btn.textContent = origText;
+    return;
+  }
+
+  const isPortrait = previewSettings.aspectRatio === "9:16";
+  const WIDTH = isPortrait ? 1080 : 1920;
+  const HEIGHT = isPortrait ? 1920 : 1080;
+  const FPS = 30;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+  // Status overlay
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:99999;background:rgba(0,0,0,0.85);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;";
+  overlay.innerHTML = '<div style="color:#fff;font-family:-apple-system,system-ui,sans-serif;font-size:20px;font-weight:600;letter-spacing:-0.3px;" id="renderStatus">Preparing...</div>' +
+    '<div style="width:260px;height:4px;background:rgba(120,120,128,0.36);border-radius:2px;overflow:hidden;"><div id="renderProgress" style="width:0%;height:100%;background:var(--accent,#e8c547);border-radius:2px;transition:width 0.3s ease;"></div></div>' +
+    '<div style="color:rgba(235,235,245,0.3);font-family:-apple-system,system-ui,sans-serif;font-size:13px;font-weight:400;" id="renderDetail"></div>' +
+    '<button id="renderCancel" style="margin-top:4px;padding:10px 28px;background:rgba(255,69,58,0.12);border:none;color:#ff453a;font-family:-apple-system,system-ui,sans-serif;font-size:15px;font-weight:500;border-radius:10px;cursor:pointer;">Cancel</button>';
+  document.body.appendChild(overlay);
+
+  const statusEl = document.getElementById("renderStatus");
+  const progressEl = document.getElementById("renderProgress");
+  const detailEl = document.getElementById("renderDetail");
+  let cancelled = false;
+  document.getElementById("renderCancel").addEventListener("click", () => { cancelled = true; });
+
+  // Load font
+  const fontName = previewSettings.font.split(",")[0].replace(/['"]/g, "").trim();
+  const activeSizePx = Math.round(fontSize * 40);
+  const fontLoader = document.createElement("span");
+  fontLoader.style.cssText = "position:fixed;top:-9999px;visibility:hidden;";
+  fontLoader.style.fontFamily = previewSettings.font;
+  fontLoader.style.fontSize = activeSizePx + "px";
+  fontLoader.textContent = lines.filter(l => l !== "___GAP___").join(" ") || "Test";
+  document.body.appendChild(fontLoader);
+  await document.fonts.ready;
+  await new Promise(r => setTimeout(r, 300));
+  fontLoader.remove();
+
+  // Use the same audio duration from the player element (what was used during syncing)
+  const audioDuration = audio.duration;
+  if (!audioDuration || !isFinite(audioDuration)) {
+    alert("Audio duration not available. Make sure audio is loaded.");
+    overlay.remove();
+    btn.disabled = false;
+    btn.textContent = origText;
+    return;
+  }
+
+  const totalFrames = Math.ceil(audioDuration * FPS);
+
+  // Setup muxer (video + audio)
+  // Decode audio to PCM first
+  statusEl.textContent = "Decoding audio...";
+  let audioBuffer;
+  try {
+    const audioCtx = new OfflineAudioContext(2, 1, 48000);
+    const rawBuf = await rawAudioFile.arrayBuffer();
+    audioBuffer = await audioCtx.decodeAudioData(rawBuf);
+  } catch(e) {
+    alert("Failed to decode audio: " + e.message);
+    overlay.remove();
+    btn.disabled = false;
+    btn.textContent = origText;
+    return;
+  }
+
+  const SAMPLE_RATE = audioBuffer.sampleRate;
+  const NUM_CHANNELS = audioBuffer.numberOfChannels;
+
+  // Check for AudioEncoder support
+  const hasAudioEncoder = typeof AudioEncoder !== "undefined";
+  let audioCodec = null;
+  if (hasAudioEncoder) {
+    // Try AAC first, fall back to opus
+    for (const codec of ["mp4a.40.2", "opus"]) {
+      try {
+        const support = await AudioEncoder.isConfigSupported({
+          codec,
+          sampleRate: SAMPLE_RATE,
+          numberOfChannels: NUM_CHANNELS,
+        });
+        if (support.supported) { audioCodec = codec; break; }
+      } catch(e) {}
+    }
+  }
+
+  const muxerConfig = {
+    target: new Mp4Muxer.ArrayBufferTarget(),
+    video: { codec: "avc", width: WIDTH, height: HEIGHT },
+    fastStart: "in-memory"
+  };
+
+  if (audioCodec) {
+    muxerConfig.audio = {
+      codec: audioCodec.startsWith("mp4a") ? "aac" : "opus",
+      sampleRate: SAMPLE_RATE,
+      numberOfChannels: NUM_CHANNELS,
+    };
+  }
+
+  const muxer = new Mp4Muxer.Muxer(muxerConfig);
+
+  // Setup VideoEncoder
+  let encodeError = null;
+  const videoEncoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error: (e) => { console.error("VideoEncoder error:", e); encodeError = e; }
+  });
+
+  videoEncoder.configure({
+    codec: "avc1.420028",
+    width: WIDTH,
+    height: HEIGHT,
+    bitrate: 8_000_000,
+    framerate: FPS,
+    latencyMode: "realtime",
+    avc: { format: "avc" }
+  });
+
+  // Encode audio in chunks if we have AudioEncoder support
+  if (audioCodec) {
+    statusEl.textContent = "Encoding audio...";
+    const audioEncoder = new AudioEncoder({
+      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+      error: (e) => console.error("AudioEncoder error:", e),
+    });
+
+    audioEncoder.configure({
+      codec: audioCodec,
+      sampleRate: SAMPLE_RATE,
+      numberOfChannels: NUM_CHANNELS,
+      bitrate: 192_000,
+    });
+
+    // Feed audio in ~0.5s chunks
+    const chunkSamples = Math.floor(SAMPLE_RATE * 0.5);
+    const totalSamples = audioBuffer.length;
+
+    for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
+      if (cancelled) break;
+      const len = Math.min(chunkSamples, totalSamples - offset);
+      const audioData = new AudioData({
+        format: "f32-planar",
+        sampleRate: SAMPLE_RATE,
+        numberOfFrames: len,
+        numberOfChannels: NUM_CHANNELS,
+        timestamp: Math.round((offset / SAMPLE_RATE) * 1_000_000),
+        data: (() => {
+          const interleaved = new Float32Array(len * NUM_CHANNELS);
+          for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+            const channelData = audioBuffer.getChannelData(ch);
+            interleaved.set(channelData.subarray(offset, offset + len), ch * len);
+          }
+          return interleaved;
+        })(),
+      });
+      audioEncoder.encode(audioData);
+      audioData.close();
+    }
+
+    await audioEncoder.flush();
+    audioEncoder.close();
+  }
+
+  // Font strings
+  const fontStr = activeSizePx + "px '" + fontName + "', sans-serif";
+  const fontStrSmall = Math.round(activeSizePx * 0.6) + "px '" + fontName + "', sans-serif";
+
+  function wrapText(text, maxW, font) {
+    ctx.font = font;
+    const words = text.split(" ");
+    const result = [];
+    let cur = "";
+    for (const w of words) {
+      const test = cur ? cur + " " + w : w;
+      if (ctx.measureText(test).width > maxW && cur) { result.push(cur); cur = w; }
+      else { cur = test; }
+    }
+    result.push(cur);
+    return result;
+  }
+
+  // Snapshot timestamps at export start (use history as fallback)
+  const exportTs = timestamps.map((t, i) => t != null ? t : historyTimestamps[i]);
+  const exportEts = endTimestamps.map((t, i) => t != null ? t : historyEndTimestamps[i]);
+
+  // Track animation state across frames
+  let prevActive = -1;
+  let transitionStart = -1;
+  let prevCenterY = 0;
+  let targetCenterY = 0;
+  let prevWordKey = "none";
+  let wordTransitionStart = -1;
+
+  function getAnimDuration() {
+    if (previewSettings.animation === "none") return 0;
+    if (previewSettings.animation === "slow") return 0.5;
+    return 0.15; // smooth
+  }
+
+  function drawFrame(currentTime) {
+    ctx.fillStyle = previewSettings.bgColor;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Draw background image if set
+    if (bgImageEl && bgImageEl.complete) {
+      const img = bgImageEl;
+      const scale = Math.max(WIDTH / img.width, HEIGHT / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      ctx.drawImage(img, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
+    }
+
+    // Find the last synced line's effective end time
+    let lastSyncedEnd = 0;
+    for (let i = 0; i < exportTs.length; i++) {
+      if (exportTs[i] != null) {
+        const end = exportEts[i] != null ? exportEts[i] : exportTs[i];
+        if (end > lastSyncedEnd) lastSyncedEnd = end;
+      }
+    }
+
+    let active = -1;
+    // Walk forward through lines to find which one is active
+    for (let i = 0; i < exportTs.length; i++) {
+      if (exportTs[i] == null) continue;
+      if (currentTime < exportTs[i]) continue;
+
+      // Determine this line's effective end
+      let effectiveEnd = exportEts[i];
+      if (effectiveEnd == null) {
+        // Use next synced line's start as implicit end
+        for (let j = i + 1; j < exportTs.length; j++) {
+          if (exportTs[j] != null) { effectiveEnd = exportTs[j]; break; }
+        }
+      }
+
+      // If we have an end and we're past it, skip
+      if (effectiveEnd != null && currentTime > effectiveEnd) continue;
+
+      // If no end at all (last synced line), keep it active for a reasonable duration
+      // then let it fade — use 5 seconds or until song ends
+      if (effectiveEnd == null && exportEts[i] == null) {
+        const impliedEnd = exportTs[i] + 5;
+        if (currentTime > impliedEnd) continue;
+      }
+
+      active = i;
+    }
+
+    // Skip gap lines
+    if (active >= 0 && lines[active] === "___GAP___") {
+      // Find the last non-gap line before this point
+      let fallback = -1;
+      for (let i = active - 1; i >= 0; i--) {
+        if (lines[i] !== "___GAP___" && exportTs[i] != null && currentTime >= exportTs[i]) {
+          fallback = i;
+          break;
+        }
+      }
+      active = fallback;
+    }
+
+    // Track transitions
+    if (active !== prevActive) {
+      transitionStart = currentTime;
+      prevCenterY = targetCenterY;
+      prevActive = active;
+    }
+
+    const animDur = getAnimDuration();
+    const elapsed = currentTime - transitionStart;
+    const progress = animDur > 0 ? Math.min(elapsed / animDur, 1) : 1;
+    // Ease out cubic
+    const ease = 1 - Math.pow(1 - progress, 3);
+
+    // Word-by-word mode
+    const wordResult = previewSettings.displayMode === "word" ? getActiveWord(currentTime, exportTs, exportEts) : null;
+
+    if (previewSettings.displayMode === "word") {
+      const wordKey = wordResult ? wordResult.lineIdx + ":" + wordResult.wordIdx : "none";
+      if (wordKey !== prevWordKey) {
+        wordTransitionStart = currentTime;
+        prevWordKey = wordKey;
+      }
+      const wAnimDur = previewSettings.animation === "none" ? 0 : previewSettings.animation === "slow" ? 0.15 : 0.08;
+      const wElapsed = currentTime - wordTransitionStart;
+      const wProgress = wAnimDur > 0 ? Math.min(wElapsed / wAnimDur, 1) : 1;
+      const wEase = 1 - Math.pow(1 - wProgress, 3);
+
+      if (wordResult) {
+        ctx.font = fontStr;
+        ctx.fillStyle = previewSettings.activeColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.globalAlpha = wEase;
+        if (previewSettings.glowAmount > 0) {
+          ctx.shadowColor = previewSettings.activeColor + "66";
+          ctx.shadowBlur = previewSettings.glowAmount * 1.5 * wEase;
+        }
+        ctx.fillText(wordResult.word, WIDTH / 2, HEIGHT / 2);
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+      }
+    } else if (previewSettings.inactiveStyle === "hidden") {
+      if (active >= 0 && lines[active] !== "___GAP___") {
+        ctx.font = fontStr;
+        ctx.fillStyle = previewSettings.activeColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.globalAlpha = ease;
+        if (previewSettings.glowAmount > 0) {
+          ctx.shadowColor = previewSettings.activeColor + "66";
+          ctx.shadowBlur = previewSettings.glowAmount * 1.5 * ease;
+        }
+        const wrapped = wrapText(lines[active], WIDTH * 0.85, fontStr);
+        const lh = activeSizePx * 1.2;
+        const startY = (HEIGHT - wrapped.length * lh) / 2 + lh / 2;
+        for (let idx = 0; idx < wrapped.length; idx++) {
+          ctx.fillText(wrapped[idx], WIDTH / 2, startY + idx * lh);
+        }
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+      }
+    } else {
+      const lh = activeSizePx * 1.4;
+      const nonGapLines = [];
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i] !== "___GAP___") nonGapLines.push(i);
+      }
+      const activePos = nonGapLines.indexOf(active);
+      const centerSlot = activePos >= 0 ? activePos : 0;
+
+      // Interpolate the vertical offset for smooth scrolling
+      targetCenterY = centerSlot * lh;
+      const currentCenterY = prevCenterY + (targetCenterY - prevCenterY) * ease;
+
+      for (let vi = 0; vi < nonGapLines.length; vi++) {
+        const li = nonGapLines[vi];
+        const isActive = li === active;
+        const isPast = exportTs[li] != null && exportEts[li] != null && currentTime > exportEts[li];
+
+        const y = HEIGHT / 2 + vi * lh - currentCenterY;
+        if (y < -100 || y > HEIGHT + 100) continue;
+
+        ctx.font = isActive ? fontStr : fontStrSmall;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        if (isActive) {
+          ctx.globalAlpha = ease;
+          ctx.fillStyle = previewSettings.activeColor;
+          if (previewSettings.glowAmount > 0) { ctx.shadowColor = previewSettings.activeColor + "66"; ctx.shadowBlur = previewSettings.glowAmount * 1.5 * ease; }
+        } else {
+          const targetAlpha = previewSettings.inactiveStyle === "visible" ? (isPast ? 0.5 : 0.35) : (isPast ? 0.3 : 0.15);
+          ctx.globalAlpha = targetAlpha;
+          ctx.fillStyle = previewSettings.inactiveColor;
+          ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+        }
+        ctx.fillText(lines[li], WIDTH / 2, y);
+        ctx.globalAlpha = 1; ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      }
+    }
+  }
+
+  // Encode all video frames
+  statusEl.textContent = "Encoding video... 0%";
+  const renderStartTime = performance.now();
+
+  // Show the render canvas so user can see what's being drawn
+  canvas.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100001;width:60vw;border:2px solid #e8c547;border-radius:4px;";
+  document.body.appendChild(canvas);
+
+  // Debug: log timestamps being used
+  console.log("Export - lines:", lines.length, "synced timestamps:", exportTs.filter(t => t != null).length);
+  console.log("Export - first 5 timestamps:", exportTs.slice(0, 5));
+  console.log("Export - first 5 end timestamps:", exportEts.slice(0, 5));
+  console.log("Export - previewSettings:", JSON.stringify(previewSettings));
+  console.log("Export - audioDuration:", audioDuration, "totalFrames:", totalFrames);
+
+  for (let f = 0; f < totalFrames; f++) {
+    if (cancelled || encodeError) break;
+
+    drawFrame(f / FPS);
+
+    // Create an ImageBitmap snapshot to ensure canvas state is captured
+    const bitmap = await createImageBitmap(canvas);
+    const frameDurationUs = Math.round(1_000_000 / FPS);
+    const frame = new VideoFrame(bitmap, {
+      timestamp: f * frameDurationUs,
+      duration: frameDurationUs
+    });
+    bitmap.close();
+
+    while (videoEncoder.encodeQueueSize > 10) {
+      await new Promise(r => setTimeout(r, 1));
+    }
+
+    videoEncoder.encode(frame, { keyFrame: f % (FPS / 2) === 0 });
+    frame.close();
+
+    if (f % 10 === 0) {
+      const pct = Math.round((f / totalFrames) * 100);
+      const elapsed = (performance.now() - renderStartTime) / 1000;
+      const fps = f / (elapsed || 1);
+      const remaining = Math.round((totalFrames - f) / (fps || 30));
+      const mins = Math.floor(remaining / 60);
+      const secs = remaining % 60;
+      const etaStr = mins > 0 ? `${mins}m ${secs}s remaining` : `${secs}s remaining`;
+      statusEl.textContent = `Encoding video... ${pct}%`;
+      detailEl.textContent = f > 30 ? etaStr : "";
+      progressEl.style.width = pct + "%";
+      btn.textContent = "Rendering... " + pct + "%";
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  if (!cancelled && !encodeError) {
+    statusEl.textContent = "Finalizing...";
+    canvas.remove();
+    await videoEncoder.flush();
+    videoEncoder.close();
+    muxer.finalize();
+
+    // Save MP4
+    const { buffer } = muxer.target;
+    const videoBlob = new Blob([buffer], { type: "video/mp4" });
+    const videoUrl = URL.createObjectURL(videoBlob);
+    const videoFileName = (rawAudioFile.name || "audio").replace(/\.[^.]+$/, "") + "_lyric_video.mp4";
+
+    const a = document.createElement("a");
+    a.href = videoUrl;
+    a.download = videoFileName;
+    a.click();
+
+    setTimeout(() => URL.revokeObjectURL(videoUrl), 10000);
+
+    // Show completion
+    setTimeout(() => {
+      const totalTime = Math.round((performance.now() - renderStartTime) / 1000);
+      const hasAudio = !!audioCodec;
+      const subtitle = hasAudio
+        ? 'Video exported with audio — ready to share or import into any editor.'
+        : 'Audio encoding not supported in this browser. Drag the video and your audio file into an editor to combine them.';
+      overlay.innerHTML = '<div style="font-size:48px;margin-bottom:8px;">✓</div>' +
+        '<div style="color:#fff;font-family:-apple-system,system-ui,sans-serif;font-size:20px;font-weight:600;margin-bottom:4px;">Video Exported</div>' +
+        '<div style="color:rgba(235,235,245,0.5);font-family:-apple-system,system-ui,sans-serif;font-size:13px;margin-bottom:20px;">' + totalTime + 's · ' + videoFileName + '</div>' +
+        '<div style="color:rgba(235,235,245,0.4);font-family:-apple-system,system-ui,sans-serif;font-size:14px;max-width:400px;text-align:center;line-height:1.6;">' +
+        subtitle +
+        '</div>' +
+        '<button onclick="this.closest(\'div\').remove()" style="margin-top:24px;padding:12px 32px;background:var(--accent,#e8c547);border:none;color:#000;font-family:-apple-system,system-ui,sans-serif;font-size:15px;font-weight:600;border-radius:10px;cursor:pointer;">Done</button>';
+    }, 1500);
+
+    setTimeout(() => URL.revokeObjectURL(videoUrl), 10000);
+  } else {
+    canvas.remove();
+    overlay.remove();
+    if (encodeError) alert("Encoding error: " + encodeError.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = origText;
+});
+
+// Attempt to restore saved state on load
+if (autoLoad()) {
+  updateStartBtn();
+  if (lines.length > 0) {
+    // Show a subtle notification
+    const note = document.createElement("div");
+    note.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 20px;background:var(--bg2);border:1px solid var(--sep);border-radius:10px;color:var(--accent);font-family:var(--font-body);font-size:13px;font-weight:500;z-index:999;opacity:0;transition:opacity 0.3s;";
+    note.textContent = "✓ Previous session restored";
+    document.body.appendChild(note);
+    requestAnimationFrame(() => note.style.opacity = "1");
+    setTimeout(() => { note.style.opacity = "0"; setTimeout(() => note.remove(), 300); }, 2500);
+  }
+  applyBgImage();
+}
+
+// Register service worker for PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => {
+    console.log('Service worker registered');
+  }).catch((err) => {
+    console.log('SW registration failed:', err);
+  });
+}
+</script>
+</body>
+</html>
